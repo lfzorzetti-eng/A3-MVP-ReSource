@@ -63,6 +63,54 @@ test('dashboard e análise usam os dados do seed', async () => {
   assert.match(a.report, /## Situação atual/);
 });
 
+test('parceiros vêm com a situação do certificado', async () => {
+  const t = await entrar('auditor@econova.com');
+  const ps = await enviar('GET', '/parceiros', undefined, t);
+  assert.strictEqual(ps.length, 7);
+  assert.strictEqual(ps.find((p) => p._id === 'par07').certificado_situacao.status, 'vencido');
+});
+
+test('resíduo com parceiro e parte reaproveitada: valor calculado e entra no ganho por fonte', async () => {
+  const t = await entrar('residuos@econova.com');
+  const antes = (await enviar('GET', '/dashboard', undefined, t)).ganhos.fontes;
+  const r = await enviar('POST', '/residuos', { nome: 'Sucata de PET', categoria: 'Plástico', classe: 'Não perigoso', quantidade_kg: 100, reaproveitado_kg: 40, parceiro_id: 'par01' }, t);
+  assert.strictEqual(r.destinado_kg, 60);
+  assert.strictEqual(r.receita_brl, 108);
+  assert.strictEqual(r.economia_brl, 324);
+  assert.strictEqual(r.fornecedor_destino, 'ReciclaPlast');
+  assert.strictEqual(r.destino_atual, 'Reciclagem externa');
+  const depois = (await enviar('GET', '/dashboard', undefined, t)).ganhos.fontes;
+  assert.strictEqual(depois.receita_brl, antes.receita_brl + 108);
+  assert.strictEqual(depois.reaproveitado_kg, antes.reaproveitado_kg + 40);
+});
+
+test('resíduo: parceiro vencido ou incompatível e reaproveitado maior que o gerado dão 400', async () => {
+  const t = await entrar('residuos@econova.com');
+  const base = { nome: 'X', categoria: 'Vidro', classe: 'Não perigoso', quantidade_kg: 10 };
+  await assert.rejects(enviar('POST', '/residuos', { ...base, parceiro_id: 'par07' }, t), (e) => e.status === 400 && /vencido/.test(e.message));
+  await assert.rejects(enviar('POST', '/residuos', { ...base, parceiro_id: 'par02' }, t), (e) => e.status === 400);
+  await assert.rejects(enviar('POST', '/residuos', { ...base, reaproveitado_kg: 20 }, t), (e) => e.status === 400);
+});
+
+test('chat: pedido de registro vira rascunho; só grava ao confirmar', async () => {
+  const t = await entrar('residuos@econova.com');
+  const antes = (await enviar('GET', '/residuos', undefined, t)).length;
+  const r = await enviar('POST', '/chat', { message: 'Registre 50 kg de sucata de alumínio, 10 kg voltam para a produção' }, t);
+  assert.deepStrictEqual(r.acao.dados, { nome: 'Sucata de alumínio', categoria: 'Metal', classe: 'Não perigoso', quantidade_kg: 50, reaproveitado_kg: 10, parceiro_id: 'par04' });
+  assert.strictEqual(r.acao.previa.receita_brl, 208);
+  assert.strictEqual((await enviar('GET', '/residuos', undefined, t)).length, antes, 'o chat não grava sozinho');
+  await enviar('POST', '/residuos', { ...r.acao.dados, origem: 'agente' }, t);
+  assert.strictEqual((await enviar('GET', '/residuos', undefined, t)).length, antes + 1);
+  assert.match((await enviar('GET', '/auditorias', undefined, t))[0].detalhe, /via agente IA/);
+});
+
+test('chat: auditor pede registro e recebe recusa, sem rascunho', async () => {
+  const t = await entrar('auditor@econova.com');
+  const r = await enviar('POST', '/chat', { message: 'registre 10 kg de papelão' }, t);
+  assert.strictEqual(r.acao, null);
+  assert.match(r.reply, /não pode registrar/);
+});
+
 test('reset volta ao seed', async () => {
   const t = await entrar('admin@econova.com');
   await enviar('POST', '/residuos', { nome: 'Extra' }, t);

@@ -12,6 +12,11 @@ export const materiais = {
   excluir: (id) => http.delete(`/materiais/${encodeURIComponent(exigir(id, 'o material'))}`),
 };
 
+export const parceiros = {
+  /** Parceiros de destinação com certificado e `certificado_situacao`. */
+  listar: () => http.get('/parceiros'),
+};
+
 export const residuos = {
   /** @returns {Promise<import('../../models/tipos.js').Residuo[]>} */
   listar: () => http.get('/residuos'),

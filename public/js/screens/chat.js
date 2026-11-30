@@ -1,21 +1,73 @@
 /** Consultor RAG (RF03): lista de conversas, mensagens e envio. */
 
-import { $, $$, esc, initials, dataCurta } from '../components/ui/index.js';
-import { chatController, sessaoController, mensagemErro } from '../controllers/index.js';
+import { $, $$, esc, initials, dataCurta, fmtBRL, fmtNum, toast } from '../components/ui/index.js';
+import { chatController, residuosController, sessaoController, mensagemErro } from '../controllers/index.js';
 import { atualizarStatus } from './topo.js';
 
 const ALTURA_MAX_INPUT = 120;
-const VAZIO_LISTA = '<div class="empty side-empty">Nenhuma conversa ainda.</div>';
+const VAZIO_LISTA = '<li class="empty side-empty">Nenhuma conversa ainda.</li>';
 
 function boasVindas() {
   const nome = sessaoController.usuario()?.firstName;
-  return `Olá${nome ? `, <strong>${esc(nome)}</strong>` : ''}! Sou o agente <strong>ReSource</strong>. Pergunte sobre estoque, destinação de resíduos, políticas internas ou riscos — respondo com base nos dados reais da empresa.`;
+  return `Oi${nome ? `, <strong>${esc(nome)}</strong>` : ''}! Sou o assistente do <strong>ReSource</strong>. Posso responder sobre estoque, resíduos, parceiros e políticas da EcoNova, ou registrar um resíduo para você. É só escrever do seu jeito.`;
 }
 
 function nomeFonte(meta) {
   if (meta.source === 'groq') return 'Groq · ' + esc(meta.model || '');
   if (meta.source === 'mock') return 'modo mock (sem servidor)';
   return 'fallback local (Groq offline)';
+}
+
+/** Rascunhos de registro ainda não confirmados, por número do cartão. */
+const rascunhos = new Map();
+let proximoCartao = 0;
+
+/**
+ * Cartão do registro que o agente preparou. `ativo` = resposta desta sessão,
+ * com botões; no histórico aparece só como consulta.
+ */
+function cartaoRegistro(acao, ativo) {
+  const d = acao.dados;
+  const p = acao.previa;
+  const valor = p.receita_brl ? `<span class="valor-pos">+ ${fmtBRL(p.receita_brl, 2)}</span> venda`
+    : p.custo_brl ? `<span class="valor-neg">− ${fmtBRL(p.custo_brl, 2)}</span> descarte` : '—';
+  const selo = p.parceiro ? residuosController.selo(p.parceiro.certificado) : null;
+  let rodape = '<div class="sub sub-xs">Rascunho de outra sessão: para registrar, peça de novo.</div>';
+  if (ativo) {
+    const id = String(++proximoCartao);
+    rascunhos.set(id, d);
+    rodape = `<div class="actions" data-rascunho="${id}">
+      <button class="btn sm primary" data-confirmar="${id}">Confirmar registro</button>
+      <button class="btn sm ghost" data-descartar="${id}">Descartar</button></div>`;
+  }
+  return `<div class="registro-card">
+    <div class="registro-titulo">Registro de resíduo</div>
+    <dl class="cert-campos">
+      <dt>Resíduo</dt><dd>${esc(d.nome)}</dd>
+      <dt>Categoria</dt><dd>${esc(d.categoria)} · ${esc(d.classe)}</dd>
+      <dt>Gerado</dt><dd>${fmtNum(d.quantidade_kg)} kg</dd>
+      <dt>Volta à produção</dt><dd>${fmtNum(d.reaproveitado_kg)} kg</dd>
+      <dt>Sai da fábrica</dt><dd><strong>${fmtNum(p.destinado_kg)} kg</strong></dd>
+      <dt>Parceiro</dt><dd>${p.parceiro ? `${esc(p.parceiro.nome)} <span class="tag ${selo.tom}">${esc(selo.texto)}</span>` : 'Triagem pendente'}</dd>
+      <dt>Valor</dt><dd>${valor}${p.economia_brl ? ` · economia <span class="valor-pos">${fmtBRL(p.economia_brl, 2)}</span>` : ''}</dd>
+    </dl>
+    ${rodape}
+  </div>`;
+}
+
+async function confirmar(id, caixa) {
+  const dados = rascunhos.get(id);
+  if (!dados) return;
+  caixa.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try {
+    const r = await chatController.confirmarRegistro(dados);
+    rascunhos.delete(id);
+    caixa.innerHTML = `<span class="valor-pos">Registrado</span> <span class="sub sub-xs">${esc(r.nome)} · veja na aba Resíduos</span>`;
+    atualizarStatus();
+  } catch (e) {
+    caixa.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+    caixa.insertAdjacentHTML('beforeend', `<div class="valor-neg sub-sm">${esc(mensagemErro(e))}</div>`);
+  }
 }
 
 function metaHtml(meta) {
@@ -31,7 +83,8 @@ function addMsg(role, html, meta) {
   const el = document.createElement('div');
   el.className = 'msg ' + role;
   const avatar = role === 'user' ? esc(initials(sessaoController.usuario()?.name)) : 'IA';
-  el.innerHTML = `<div class="avatar">${avatar}</div><div class="msg-body">${html}${meta ? metaHtml(meta) : ''}</div>`;
+  const quem = role === 'user' ? 'Você' : 'Assistente';
+  el.innerHTML = `<div class="avatar" aria-hidden="true">${avatar}</div><div class="msg-body"><span class="sr-only">${quem}: </span>${html}${meta ? metaHtml(meta) : ''}</div>`;
   $('#chatMsgs').appendChild(el);
   rolarFim();
   return el;
@@ -43,19 +96,20 @@ function desenharConversa(msgs) {
     addMsg('bot', boasVindas());
     return;
   }
-  for (const m of msgs) addMsg(m.role === 'user' ? 'user' : 'bot', esc(m.content), m.meta);
+  for (const m of msgs) addMsg(m.role === 'user' ? 'user' : 'bot', esc(m.content) + (m.meta?.acao ? cartaoRegistro(m.meta.acao, false) : ''), m.meta);
 }
 
 function itemConversa(c, usuario) {
   const outroDono = usuario?.role === 'admin' && c.usuario_email && c.usuario_email !== usuario.email;
+  const ativa = c._id === chatController.conversaAtual();
   return `
-    <div class="chat-item ${c._id === chatController.conversaAtual() ? 'active' : ''}" data-chat="${esc(c._id)}" title="${esc(c.titulo)}">
-      <div class="chat-item-main">
-        <div class="chat-item-title">${esc(c.titulo)}</div>
-        <div class="chat-item-meta">${dataCurta(c.updated_at)} · ${c.mensagens} msg${c.mensagens === 1 ? '' : 's'}${outroDono ? ` · ${esc(c.usuario_nome || c.usuario_email)}` : ''}</div>
-      </div>
-      <button class="chat-item-del" data-del-chat="${esc(c._id)}" title="Excluir conversa">×</button>
-    </div>`;
+    <li class="chat-item ${ativa ? 'active' : ''}">
+      <button type="button" class="chat-item-main" data-chat="${esc(c._id)}" ${ativa ? 'aria-current="true"' : ''}>
+        <span class="chat-item-title">${esc(c.titulo)}</span>
+        <span class="chat-item-meta">${dataCurta(c.updated_at)} · ${c.mensagens} msg${c.mensagens === 1 ? '' : 's'}${outroDono ? ` · ${esc(c.usuario_nome || c.usuario_email)}` : ''}</span>
+      </button>
+      <button type="button" class="chat-item-del" data-del-chat="${esc(c._id)}" aria-label="Excluir conversa ${esc(c.titulo)}" title="Excluir conversa">×</button>
+    </li>`;
 }
 
 export async function carregarConversas() {
@@ -79,9 +133,12 @@ async function abrir(id) {
     const msgs = await chatController.abrir(id);
     if (!msgs) return;
     desenharConversa(msgs);
-    $$('#chatList .chat-item').forEach((el) => el.classList.toggle('active', el.dataset.chat === id));
+    $$('#chatList [data-chat]').forEach((el) => {
+      el.closest('.chat-item').classList.toggle('active', el.dataset.chat === id);
+      el.toggleAttribute('aria-current', el.dataset.chat === id);
+    });
   } catch (e) {
-    alert('Erro ao abrir conversa: ' + mensagemErro(e));
+    toast('Não consegui abrir a conversa: ' + mensagemErro(e));
   }
 }
 
@@ -91,7 +148,7 @@ async function excluir(id) {
     if (await chatController.excluir(id)) desenharConversa([]);
     carregarConversas();
   } catch (e) {
-    alert('Erro ao excluir conversa: ' + mensagemErro(e));
+    toast('Não consegui excluir a conversa: ' + mensagemErro(e));
   }
 }
 
@@ -101,17 +158,18 @@ async function enviar(texto) {
   const digitando = addMsg('bot', '<span class="typing"><i></i><i></i><i></i></span>');
   try {
     const r = await chatController.enviar(texto);
-    digitando.querySelector('.msg-body').innerHTML = esc(r.reply) + metaHtml(r);
+    digitando.querySelector('.msg-body').innerHTML = esc(r.reply) + (r.acao ? cartaoRegistro(r.acao, true) : '') + metaHtml(r);
     rolarFim();
     carregarConversas();
     atualizarStatus();
   } catch (e) {
-    digitando.querySelector('.msg-body').textContent = 'Erro: ' + mensagemErro(e);
+    digitando.querySelector('.msg-body').textContent = 'Não consegui responder agora: ' + mensagemErro(e);
   }
 }
 
 export function novaConversa() {
   chatController.nova();
+  rascunhos.clear();
   desenharConversa([]);
 }
 
@@ -140,6 +198,16 @@ export function montarChat() {
     }
   });
   $$('#suggestions .chip').forEach((c) => c.addEventListener('click', () => enviar(c.textContent)));
+  // botões dos cartões de registro (criados a cada resposta)
+  $('#chatMsgs').addEventListener('click', (e) => {
+    const sim = e.target.closest('[data-confirmar]');
+    const nao = e.target.closest('[data-descartar]');
+    if (sim) confirmar(sim.dataset.confirmar, sim.parentElement);
+    if (nao) {
+      rascunhos.delete(nao.dataset.descartar);
+      nao.parentElement.innerHTML = '<span class="sub sub-xs">Descartado. Nada foi gravado.</span>';
+    }
+  });
 }
 
 export function limparChat() {

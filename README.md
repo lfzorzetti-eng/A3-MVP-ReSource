@@ -55,10 +55,10 @@ auditoria.
 
 | Módulo | Descrição |
 |---|---|
-| **Dashboard** | Indicadores ambientais consolidados (massa residual, percentual recuperado, conformidade ESG) e relatório executivo gerado pelo agente de IA. |
+| **Dashboard** | Indicadores ambientais consolidados (massa residual, percentual recuperado, conformidade ESG), ganho por fonte (reaproveitamento interno e venda a parceiros) contra o custo de descarte, e relatório executivo gerado pelo agente de IA. |
 | **Estoque** | CRUD completo de insumos, com validação de saldo no descarte. |
-| **Resíduos** | Registro de resíduos por etapa de produção, com classificação e destinação. |
-| **Agente IA** | Chat com RAG (*Retrieval-Augmented Generation*): cada pergunta busca os documentos mais relevantes do banco antes de ser enviada ao modelo. O histórico de conversas é persistido. |
+| **Resíduos** | Registro de resíduos com classificação, parte que volta para a produção e destinação a parceiros certificados (licença, validade e preço por kg). Parceiro com certificado vencido não pode receber. |
+| **Agente IA** | Chat com RAG (*Retrieval-Augmented Generation*): cada pergunta busca os documentos mais relevantes do banco antes de ser enviada ao modelo. O histórico de conversas é persistido. Também registra resíduos por texto ("registre 50 kg de sucata de alumínio, 10 kg voltam para a produção"): o agente preenche o registro e a pessoa confirma antes de gravar. |
 | **Auditoria** | Registro de cada resposta do agente, com fontes utilizadas, tempo de resposta e identidade de quem executou. |
 | **Controle de acesso** | Perfis por setor com permissões distintas, aplicadas no frontend e validadas no backend. |
 
@@ -205,8 +205,9 @@ validam a permissão do perfil.
 | `GET /api/auth/me` · `POST /api/auth/logout` | Perfil da sessão atual / encerramento |
 | `GET /api/health` | Status do banco, do índice vetorial e do LLM |
 | `GET` `POST` `PUT` `DELETE /api/materiais` | CRUD de insumos |
-| `GET` `POST /api/residuos` | Resíduos e destinações |
-| `GET /api/dashboard` | Indicadores ambientais |
+| `GET` `POST /api/residuos` | Resíduos e destinações, com valor calculado pelo parceiro |
+| `GET /api/parceiros` | Parceiros de destinação, certificado e situação dele |
+| `GET /api/dashboard` | Indicadores ambientais e ganho por fonte |
 | `POST /api/chat` | Consulta RAG ao agente de IA |
 | `GET` `POST /api/chats` · `GET` `DELETE /api/chats/:id` | Histórico de conversas |
 | `POST /api/estoque/analise` | Relatório executivo do agente |

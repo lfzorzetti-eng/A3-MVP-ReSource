@@ -1,7 +1,7 @@
 /** Topo da plataforma: pílulas de status, usuário logado e ações por permissão. */
 
 import { $, initials, mostrar } from '../components/ui/index.js';
-import { sessaoController, statusController, MODO_API } from '../controllers/index.js';
+import { sessaoController, statusController, temaController, MODO_API } from '../controllers/index.js';
 import { STATUS_INTERVALO_MS } from '../entities/catalogo.js';
 
 let timer = null;
@@ -9,7 +9,38 @@ let timer = null;
 const pilula = (el, on, titulo) => {
   el.className = on ? 'pill on' : 'pill off';
   if (titulo) el.title = titulo;
+  // a cor da bolinha não chega ao leitor de tela; o rótulo diz a situação
+  el.setAttribute('aria-label', `${el.textContent.trim()}: ${on ? 'funcionando' : 'fora do ar'}`);
 };
+
+const sistemaEscuro = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+
+const TRANSICAO_TEMA_MS = 350;
+
+/** Aplica o tema; o botão mostra o modo atual (sol/claro, lua/escuro) e diz para qual vai trocar. */
+function aplicarTema(tema, { suave = false } = {}) {
+  const raiz = document.documentElement;
+  if (suave) {
+    // só durante a troca: as cores mudam devagar em vez de piscar
+    raiz.classList.add('tema-trocando');
+    setTimeout(() => raiz.classList.remove('tema-trocando'), TRANSICAO_TEMA_MS);
+  }
+  raiz.dataset.theme = tema;
+  const escuro = tema === 'dark';
+  document.querySelectorAll('[data-tema-toggle]').forEach((b) => {
+    b.querySelector('.theme-label').textContent = escuro ? 'Modo escuro' : 'Modo claro';
+    b.querySelector('.theme-acao').textContent = `, trocar para o modo ${escuro ? 'claro' : 'escuro'}`;
+    b.title = `Trocar para o modo ${escuro ? 'claro' : 'escuro'}`;
+  });
+}
+
+/** Botões de tema (topo e login). Começa pelo tema salvo ou o do sistema. */
+export function montarTema() {
+  aplicarTema(temaController.atual(sistemaEscuro()));
+  document.querySelectorAll('[data-tema-toggle]').forEach((b) => b.addEventListener('click', () => {
+    aplicarTema(temaController.alternar(sistemaEscuro()), { suave: true });
+  }));
+}
 
 export async function atualizarStatus() {
   const s = await statusController.carregar();

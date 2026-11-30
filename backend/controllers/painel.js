@@ -4,6 +4,8 @@ const db = require('../infrastructure/db');
 const groq = require('../infrastructure/groq');
 const auditoria = require('../infrastructure/auditoria');
 const { PROMPT_ANALISE } = require('../entities/prompts');
+const { resumirGanhos } = require('../entities/valoracao');
+const { residuosValorados } = require('./estoque');
 
 const SALDO_BAIXO = 100;
 const LIMITE_AUDITORIA = 50;
@@ -28,6 +30,12 @@ function resumirPainel(materiais, residuos) {
   };
 }
 
+/** Movimentações com o nome do material (o banco guarda só o id). Pura, para teste. */
+function comNomeDoMaterial(movimentacoes, materiais) {
+  const porId = new Map(materiais.map((m) => [m._id, m.nome]));
+  return movimentacoes.map((mv) => ({ ...mv, material_nome: porId.get(mv.material_id) || '—' }));
+}
+
 async function dashboard(req, res) {
   const materiais = await db.collection('materiais').all();
   const residuos = await db.collection('residuos').all();
@@ -35,7 +43,8 @@ async function dashboard(req, res) {
   res.json({
     indicadores: await db.config('indicadores'),
     ...resumirPainel(materiais, residuos),
-    ultimas_movimentacoes: movimentacoes.slice(-5).reverse(),
+    ganhos: resumirGanhos(await residuosValorados()),
+    ultimas_movimentacoes: comNomeDoMaterial(movimentacoes.slice(-5).reverse(), materiais),
   });
 }
 
@@ -71,10 +80,12 @@ async function analisarEstoque(req, res) {
   const criticos = materiais.filter((m) => m.risco === 'Alto');
   const baixoEstoque = materiais.filter((m) => m.saldo < SALDO_BAIXO);
   const perigosos = residuos.filter(ehPerigoso);
+  const g = resumirGanhos(await residuosValorados()).fontes;
 
   const dados = `MATERIAIS (${materiais.length}): ${materiais.map((m) => `${m.nome} [${m.categoria}] saldo=${m.saldo}${m.unidade} risco=${m.risco}`).join('; ')}
 RESÍDUOS (${residuos.length}): ${residuos.map((r) => `${r.nome} ${r.quantidade_kg}kg ${r.classe} destino=${r.destino_atual}`).join('; ')}
 INDICADORES: taxa reciclagem=${ind.taxa_reciclagem_atual_pct}%, meta zero waste=${ind.meta_zero_waste_pct}%, CO2 evitado=${ind.co2_evitado_kg_mes}kg/mês, economia=R$${ind.economia_mensal_brl}/mês
+GANHO POR FONTE: reaproveitamento interno=R$${g.economia_brl} (${g.reaproveitado_kg}kg), venda a parceiros=R$${g.receita_brl}, custo de descarte=R$${g.custo_brl}, saldo=R$${g.saldo_brl}
 ALERTAS: ${criticos.length} materiais de risco alto (${criticos.map((m) => m.nome).join(', ')}), ${baixoEstoque.length} materiais com saldo baixo, ${perigosos.length} resíduos perigosos no período.`;
 
   const t0 = Date.now();
@@ -100,4 +111,4 @@ ALERTAS: ${criticos.length} materiais de risco alto (${criticos.map((m) => m.nom
   });
 }
 
-module.exports = { resumirPainel, dashboard, listarAuditorias, idsParaExcluir, excluirAuditorias, analisarEstoque };
+module.exports = { resumirPainel, comNomeDoMaterial, dashboard, listarAuditorias, idsParaExcluir, excluirAuditorias, analisarEstoque };

@@ -1,19 +1,150 @@
-/* Tokens do tema escuro do ReSource. Cores e medidas da interface saem daqui (ver docs/VISUAL.md). */
+/*
+ * Tokens do ReSource. Cores, raios e sombras da interface saem daqui (ver docs/VISUAL.md).
+ * Tema claro por padrão; o escuro vale quando o sistema pede (prefers-color-scheme)
+ * ou quando a pessoa escolhe no botão do topo (data-theme no <html>).
+ * Contraste: texto normal ≥ 4,5:1 sobre --bg, --surface e --surface-2 nos dois temas.
+ */
 :root {
+  color-scheme: light;
+  --bg: #f4f7f6;
+  --surface: #ffffff;
+  --surface-2: #f0f5f4;
+  --field: #ffffff;
+  --row-hover: #f3f8f7;
+  --ink: #142421;
+  --muted: #4f625e;
+  --line: #d9e4e1;
+  --line-strong: #b9cbc7;
+
+  --brand: #0f766e;
+  --brand-hover: #0b5e58;
+  --brand-dark: #0b5852;
+  --brand-text: #0f766e;
+  --brand-soft: #e3f3f0;
+  --brand-line: #a9d8d0;
+  --on-brand: #ffffff;
+  --focus: #0f766e;
+
+  --accent: #15803d;
+  --warn: #b45309;
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+
+  --ok-bg: #dcfce7;     --ok-ink: #166534;
+  --warn-bg: #fef3c7;   --warn-ink: #92400e;
+  --danger-bg: #fee2e2; --danger-ink: #991b1b;
+  --info-bg: #dbeafe;   --info-ink: #1e40af;
+  --out-bg: #fce7f3;    --out-ink: #9d174d;
+
+  /* topo e apresentação do login: verde-escuro nos dois temas, texto branco */
+  --top-1: #06312d;
+  --top-2: #0b5852;
+  --top-3: #0f766e;
+  --on-top: #ffffff;
+  --on-top-muted: rgba(255, 255, 255, .82);
+  --top-glass: rgba(255, 255, 255, .12);
+  --top-glass-line: rgba(255, 255, 255, .3);
+  --on-role: #ffffff;
+
+  --backdrop: rgba(10, 25, 23, .45);
+  --scroll: #c3d3cf;
+  --scroll-hover: #9fb6b1;
+
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(16, 40, 36, .06), 0 6px 20px rgba(16, 40, 36, .06);
+  --shadow-lg: 0 12px 40px rgba(16, 40, 36, .16);
+}
+
+/* Cor de cada perfil: forte no claro, clara no escuro. */
+.role-gestor { --role-color: #0f766e; }
+.role-estoque { --role-color: #1d4ed8; }
+.role-residuos { --role-color: #b45309; }
+.role-auditor { --role-color: #be185d; }
+.role-admin { --role-color: #6d28d9; }
+
+/* ---------------------------------------------------------------- escuro */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0b1211;
+    --surface: #121c1b;
+    --surface-2: #0f1918;
+    --field: #0d1615;
+    --row-hover: #16221f;
+    --ink: #e6efed;
+    --muted: #a3b5b2;
+    --line: #22312f;
+    --line-strong: #35504c;
+    --brand: #14b8a6;
+    --brand-hover: #2dd4bf;
+    --brand-dark: #0b5852;
+    --brand-text: #5eead4;
+    --brand-soft: #0f2e2b;
+    --brand-line: #1c4a45;
+    --on-brand: #04211e;
+    --focus: #5eead4;
+    --accent: #4ade80;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --danger-hover: #fca5a5;
+    --ok-bg: #052e16;     --ok-ink: #4ade80;
+    --warn-bg: #3b2a06;   --warn-ink: #fbbf24;
+    --danger-bg: #3f1010; --danger-ink: #fca5a5;
+    --info-bg: #0c1e3f;   --info-ink: #93c5fd;
+    --out-bg: #3d0a24;    --out-ink: #f9a8d4;
+    --on-role: #0b1211;
+    --backdrop: rgba(0, 0, 0, .62);
+    --scroll: #2b3d3a;
+    --scroll-hover: #3a5350;
+    --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+    --shadow-lg: 0 16px 48px rgba(0, 0, 0, .55);
+  }
+  :root:not([data-theme="light"]) .role-gestor { --role-color: #5eead4; }
+  :root:not([data-theme="light"]) .role-estoque { --role-color: #93c5fd; }
+  :root:not([data-theme="light"]) .role-residuos { --role-color: #fbbf24; }
+  :root:not([data-theme="light"]) .role-auditor { --role-color: #f9a8d4; }
+  :root:not([data-theme="light"]) .role-admin { --role-color: #c4b5fd; }
+}
+
+/* mesma lista do bloco acima, para quem escolheu o escuro no botão */
+:root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0b1211;
   --surface: #121c1b;
   --surface-2: #0f1918;
+  --field: #0d1615;
+  --row-hover: #16221f;
   --ink: #e6efed;
-  --muted: #92a5a2;
+  --muted: #a3b5b2;
   --line: #22312f;
+  --line-strong: #35504c;
   --brand: #14b8a6;
+  --brand-hover: #2dd4bf;
   --brand-dark: #0b5852;
   --brand-text: #5eead4;
   --brand-soft: #0f2e2b;
-  --accent: #22c55e;
-  --warn: #f59e0b;
-  --danger: #ef4444;
-  --radius: 14px;
+  --brand-line: #1c4a45;
+  --on-brand: #04211e;
+  --focus: #5eead4;
+  --accent: #4ade80;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --danger-hover: #fca5a5;
+  --ok-bg: #052e16;     --ok-ink: #4ade80;
+  --warn-bg: #3b2a06;   --warn-ink: #fbbf24;
+  --danger-bg: #3f1010; --danger-ink: #fca5a5;
+  --info-bg: #0c1e3f;   --info-ink: #93c5fd;
+  --out-bg: #3d0a24;    --out-ink: #f9a8d4;
+  --on-role: #0b1211;
+  --backdrop: rgba(0, 0, 0, .62);
+  --scroll: #2b3d3a;
+  --scroll-hover: #3a5350;
   --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, .55);
 }
+:root[data-theme="dark"] .role-gestor { --role-color: #5eead4; }
+:root[data-theme="dark"] .role-estoque { --role-color: #93c5fd; }
+:root[data-theme="dark"] .role-residuos { --role-color: #fbbf24; }
+:root[data-theme="dark"] .role-auditor { --role-color: #f9a8d4; }
+:root[data-theme="dark"] .role-admin { --role-color: #c4b5fd; }

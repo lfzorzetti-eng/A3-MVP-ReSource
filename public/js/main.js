@@ -7,7 +7,7 @@ import { $$, toast, preencherOpcoes } from './components/ui/index.js';
 import { OPCOES } from './entities/catalogo.js';
 import { sessaoController, configurarClient } from './controllers/index.js';
 import { mostrarLogin, mostrarApp, montarLogin, carregarPerfis } from './screens/login.js';
-import { aplicarUsuario, iniciarStatus, pararStatus } from './screens/topo.js';
+import { aplicarUsuario, iniciarStatus, pararStatus, montarTema } from './screens/topo.js';
 import { montarDashboard, carregarDashboard, limparDashboard } from './screens/dashboard.js';
 import { montarEstoque, carregarMateriais, limparEstoque } from './screens/estoque.js';
 import { montarResiduos, carregarResiduos, limparResiduos } from './screens/residuos.js';
@@ -24,8 +24,25 @@ const AO_ABRIR = {
 };
 
 function abrirAba(id) {
-  $$('.tab').forEach((b) => b.classList.toggle('active', b.dataset.view === id));
+  $$('.tab').forEach((b) => {
+    const ativa = b.dataset.view === id;
+    b.classList.toggle('active', ativa);
+    b.setAttribute('aria-selected', String(ativa));
+    b.tabIndex = ativa ? 0 : -1;
+  });
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${id}`));
+}
+
+/** Setas, Home e End trocam de aba (padrão de abas do WAI-ARIA). */
+function navegarAbas(e) {
+  const abas = [...$$('.tab')];
+  const i = abas.indexOf(e.target);
+  const alvo = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: abas.length - 1 }[e.key];
+  if (i === -1 || alvo === undefined) return;
+  e.preventDefault();
+  const aba = abas[(alvo + abas.length) % abas.length];
+  aba.focus();
+  aba.click();
 }
 
 function iniciarPlataforma() {
@@ -61,6 +78,7 @@ async function sair() {
 async function boot() {
   configurarClient({ semLogin: sessaoPerdida, negado: (msg) => toast(msg) });
   preencherOpcoes(OPCOES);
+  montarTema();
 
   const { entrar } = montarLogin(iniciarPlataforma);
   montarDashboard();
@@ -73,6 +91,7 @@ async function boot() {
     abrirAba(btn.dataset.view);
     AO_ABRIR[btn.dataset.view]?.();
   }));
+  document.getElementById('tabs').addEventListener('keydown', navegarAbas);
   document.getElementById('btnLogout').addEventListener('click', sair);
 
   carregarPerfis(entrar);

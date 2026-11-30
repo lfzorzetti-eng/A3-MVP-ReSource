@@ -4,7 +4,10 @@ const db = require('../infrastructure/db');
 const vetores = require('../infrastructure/vetores');
 const groq = require('../infrastructure/groq');
 const auditoria = require('../infrastructure/auditoria');
-const { promptChat } = require('../entities/prompts');
+const { promptChat, promptRegistro } = require('../entities/prompts');
+const { can } = require('../entities/perfis');
+const { custoReferencia, valorarResiduo, validarResiduo } = require('../entities/valoracao');
+const { CATEGORIAS, CLASSES, pedeRegistro, extrairResiduo, mesclarExtracao, montarRascunho, respostaRegistro } = require('../entities/registro');
 
 const DOCS_CONTEXTO = 6;
 const HISTORICO_MAX = 8;
@@ -41,7 +44,11 @@ function linhaContexto(hit, i) {
   if (p.risco) bits.push(`risco ${p.risco}`);
   if (p.classe) bits.push(`classe: ${p.classe}`);
   if (p.quantidade_kg) bits.push(`quantidade: ${p.quantidade_kg} kg`);
+  if (p.reaproveitado_kg) bits.push(`reaproveitado na produção: ${p.reaproveitado_kg} kg`);
   if (p.destino_atual) bits.push(`destino atual: ${p.destino_atual}`);
+  if (p.servico) bits.push(`serviço: ${p.servico}`);
+  if (p.precos) bits.push(`preços: ${Object.entries(p.precos).map(([cat, pr]) => `${cat} ${pr.tipo === 'receita' ? 'compra' : 'cobra'} R$ ${pr.valor_kg}/kg`).join(', ')}`);
+  if (p.certificado) bits.push(`certificado ${p.certificado.tipo} nº ${p.certificado.numero} (${p.certificado.orgao}), válido até ${p.certificado.valido_ate}`);
   return `[${i + 1}] (${hit.collection}) ${bits.join(' | ')}`;
 }
 
@@ -129,27 +136,71 @@ async function excluirConversa(req, res) {
 
 // ------------------------------------------------------------ chat RAG
 
-async function perguntar(req, res) {
-  const { message, history = [], chatId = null } = req.body || {};
-  if (!message || typeof message !== 'string') return res.status(400).json({ error: 'message é obrigatório' });
-
+/** Resposta normal do consultor: busca vetorial + LLM (ou fallback). */
+async function consultarRag(message, history) {
   const hits = await vetores.search(message, DOCS_CONTEXTO);
   const contexto = hits.map(linhaContexto).join('\n');
-
   const messages = [
     { role: 'system', content: promptChat(contexto) },
     ...historicoSeguro(history),
     { role: 'user', content: message },
   ];
+  const result = await groq.chat(messages, { temperature: 0.4 });
+  const sources = hits.map((h) => ({ collection: h.collection, score: Number(h.score.toFixed(3)), label: h.payload?.nome || h.payload?.titulo || h.payload?.motivo || h.id }));
+  return { ...result, sources, evento: 'Consulta RAG', detalhe: `${hits.length} docs` };
+}
+
+/**
+ * Pedido de registro de resíduo: monta o rascunho (LLM quando der, regras
+ * sempre) e devolve como `acao` para a pessoa confirmar. Não grava nada.
+ */
+async function prepararRegistro(message, user) {
+  const base = { sources: [], evento: 'Rascunho de registro (agente)' };
+  if (!can(user, 'residuos:write')) {
+    return { ...base, text: `Seu perfil (${user.roleLabel}) não pode registrar resíduos. Peça a quem tem o perfil Analista de Resíduos, Gestor Ambiental ou Administrador.`, source: 'fallback', model: 'rule-based', detalhe: 'sem permissão' };
+  }
+  const [parceiros, materiais] = await Promise.all([db.collection('parceiros').all(), db.collection('materiais').all()]);
+  const r = await groq.chat(
+    [{ role: 'system', content: promptRegistro(parceiros, CATEGORIAS, CLASSES) }, { role: 'user', content: message }],
+    { temperature: 0, format: 'json', timeoutMs: 15000 }
+  );
+  let ia = null;
+  if (r.source === 'groq') {
+    try { ia = JSON.parse(r.text); } catch { ia = null; }
+  }
+  const rascunho = montarRascunho(mesclarExtracao(extrairResiduo(message, parceiros), ia), parceiros);
+  const erro = rascunho.faltando.length ? null : validarResiduo(rascunho.dados, parceiros);
+  const pronto = !rascunho.faltando.length && !erro;
+  const v = valorarResiduo(rascunho.dados, { parceiros, referencia: custoReferencia(materiais) });
+  return {
+    ...base,
+    text: respostaRegistro(rascunho, erro),
+    source: ia ? 'groq' : 'fallback',
+    model: ia ? r.model : 'rule-based',
+    detalhe: pronto ? `${rascunho.dados.quantidade_kg} kg de ${rascunho.dados.categoria}` : 'incompleto',
+    acao: pronto ? {
+      tipo: 'registrar_residuo',
+      dados: rascunho.dados,
+      previa: {
+        destinado_kg: v.destinado_kg, parceiro: v.parceiro, tipo_preco: v.tipo_preco, preco_kg: v.preco_kg,
+        receita_brl: v.receita_brl, custo_brl: v.custo_brl, economia_brl: v.economia_brl,
+      },
+    } : null,
+  };
+}
+
+async function perguntar(req, res) {
+  const { message, history = [], chatId = null } = req.body || {};
+  if (!message || typeof message !== 'string') return res.status(400).json({ error: 'message é obrigatório' });
 
   const t0 = Date.now();
-  const result = await groq.chat(messages, { temperature: 0.4 });
+  const result = pedeRegistro(message) ? await prepararRegistro(message, req.user) : await consultarRag(message, history);
   const latencyMs = Date.now() - t0;
 
-  await auditoria.registrar('Consulta RAG', `"${message.slice(0, 80)}" (${hits.length} docs, ${result.source}, ${latencyMs}ms)`, req.user);
+  await auditoria.registrar(result.evento, `"${message.slice(0, 80)}" (${result.detalhe}, ${result.source}, ${latencyMs}ms)`, req.user);
 
-  const sources = hits.map((h) => ({ collection: h.collection, score: Number(h.score.toFixed(3)), label: h.payload?.nome || h.payload?.titulo || h.payload?.motivo || h.id }));
-  const meta = { source: result.source, model: result.model, latency_ms: latencyMs, sources };
+  const { sources, acao = null } = result;
+  const meta = { source: result.source, model: result.model, latency_ms: latencyMs, sources, ...(acao ? { acao } : {}) };
 
   // persiste a conversa no histórico, sempre vinculada ao perfil autenticado
   let chat = chatId ? await conversas().findOne({ _id: chatId }) : null;
@@ -185,6 +236,7 @@ async function perguntar(req, res) {
     latency_ms: latencyMs,
     chatId: chat._id,
     sources,
+    acao,
   });
 }
 

@@ -25,7 +25,7 @@ const { MONGO_URI, MONGO_DB, MONGO_RETRIES } = require('./config');
 const DATA_DIR = path.join(__dirname, '..', '..', 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-const COLLECTIONS = ['materiais', 'residuos', 'movimentacoes', 'politicas', 'auditorias', 'conversas'];
+const COLLECTIONS = ['materiais', 'residuos', 'parceiros', 'movimentacoes', 'politicas', 'auditorias', 'conversas'];
 const CONFIG_KEYS = ['empresa', 'indicadores'];
 
 let client = null;
@@ -85,6 +85,8 @@ function memLoad() {
   try {
     if (fs.existsSync(DB_FILE)) {
       mem = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+      // coleção criada depois do db.json (ex.: parceiros) entra pelo seed, como no mongoSeed
+      for (const name of COLLECTIONS) if (!mem[name] && seed[name]) mem[name] = JSON.parse(JSON.stringify(seed[name]));
       return mem;
     }
   } catch (e) {

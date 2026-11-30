@@ -63,6 +63,15 @@ async function buildCorpus() {
       payload: r,
     });
   }
+  for (const p of await db.collection('parceiros').all()) {
+    const c = p.certificado || {};
+    docs.push({
+      id: `parceiro:${p._id}`,
+      collection: 'parceiros',
+      text: [p.nome, `parceiro ${p.servico}`, ...Object.keys(p.precos || {}), ...(p.classes || []), `certificado ${c.tipo} ${c.numero} ${c.orgao}`, `validade ${c.valido_ate}`].join(' | '),
+      payload: p,
+    });
+  }
   for (const p of await db.collection('politicas').all()) {
     docs.push({
       id: `politica:${p.id}`,

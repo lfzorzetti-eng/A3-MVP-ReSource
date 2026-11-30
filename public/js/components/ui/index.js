@@ -9,8 +9,8 @@ export const $$ = (s) => document.querySelectorAll(s);
 /** Escapa texto para entrar em HTML. */
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/** 18750 → "R$ 18.750". */
-export const fmtBRL = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+/** 18750 → "R$ 18.750"; com `casas` = 2, 1.8 → "R$ 1,80". */
+export const fmtBRL = (v, casas = 0) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas });
 /** 2450 → "2.450". */
 export const fmtNum = (v) => Number(v).toLocaleString('pt-BR');
 
@@ -20,6 +20,9 @@ export function dataHora(value) {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('pt-BR');
 }
+
+/** "2026-10-15" → "15/10/2026", ou "—" se vazio. */
+export const dataBR = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
 
 /** ISO → "18/11 14:32". */
 export const dataCurta = (value) => new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -52,13 +55,19 @@ export function toast(message, type = 'error') {
     box = document.createElement('div');
     box.id = 'toastBox';
     box.className = 'toast-box';
+    box.setAttribute('aria-live', 'polite');
     document.body.appendChild(box);
   }
   const el = document.createElement('div');
   el.className = `toast ${type}`;
+  if (type === 'error') el.setAttribute('role', 'alert');
   el.textContent = message;
   box.appendChild(el);
-  setTimeout(() => el.remove(), TOAST_MS);
+  setTimeout(() => {
+    el.classList.add('saindo');
+    el.addEventListener('animationend', () => el.remove(), { once: true });
+    setTimeout(() => el.remove(), 400); // garante a saída se a animação não rodar
+  }, TOAST_MS);
 }
 
 /** Mostra ou esconde um elemento pela classe `hidden`. */

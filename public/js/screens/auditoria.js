@@ -33,7 +33,7 @@ export async function carregarAuditoria() {
   const rows = await auditoriaController.listar();
   const podeExcluir = sessaoController.pode('auditoria:delete');
   $('#tblAudit tbody').innerHTML = rows.map((a) => linha(a, podeExcluir)).join('') ||
-    `<tr><td colspan="${podeExcluir ? 5 : 4}" class="empty">Sem registros.</td></tr>`;
+    `<tr><td colspan="${podeExcluir ? 5 : 4}" class="empty">Nada registrado por enquanto.</td></tr>`;
   atualizarSelecao();
 }
 
@@ -49,7 +49,7 @@ async function excluirSelecionados() {
     await carregarAuditoria();
     atualizarStatus();
   } catch (e) {
-    alert(`Não foi possível excluir os registros: ${mensagemErro(e)}`);
+    toast(`Não foi possível excluir os registros: ${mensagemErro(e)}`);
   } finally {
     atualizarSelecao();
   }
@@ -61,12 +61,13 @@ async function restaurar() {
   try {
     const feito = await auditoriaController.restaurar(pedirToken);
     if (!feito) return;
+    toast('Dados da demonstração restaurados.', 'success');
     novaConversa();
     atualizarStatus();
     carregarAuditoria();
     carregarConversas();
   } catch (e) {
-    alert(`Não foi possível restaurar os dados: ${mensagemErro(e)}`);
+    toast(`Não foi possível restaurar os dados: ${mensagemErro(e)}`);
   }
 }
 

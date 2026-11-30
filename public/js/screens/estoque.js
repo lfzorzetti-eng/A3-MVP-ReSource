@@ -1,6 +1,6 @@
 /** Insumos e estoque (RF04) + reindexação do RAG (RF02). */
 
-import { $, $$, esc, fmtBRL, fmtNum, riskTag, mostrar } from '../components/ui/index.js';
+import { $, $$, esc, fmtBRL, fmtNum, riskTag, mostrar, toast } from '../components/ui/index.js';
 import { estoqueController, sessaoController } from '../controllers/index.js';
 import { BUSCA_ESPERA_MS } from '../entities/catalogo.js';
 import { atualizarStatus } from './topo.js';
@@ -32,7 +32,7 @@ export async function carregarMateriais() {
 
   const podeEditar = sessaoController.pode('materiais:write');
   $('#tblMateriais tbody').innerHTML = rows.map((m) => linha(m, podeEditar)).join('') ||
-    '<tr><td colspan="7" class="empty">Nenhum material encontrado.</td></tr>';
+    '<tr><td colspan="7" class="empty">Nenhum material encontrado. Tente outra busca ou outra categoria.</td></tr>';
 
   $$('#tblMateriais [data-edit]').forEach((b) => b.addEventListener('click', () => editar(b.dataset.edit)));
   $$('#tblMateriais [data-del]').forEach((b) => b.addEventListener('click', async () => {
@@ -78,7 +78,7 @@ export function montarEstoque() {
   $('#btnReindex').addEventListener('click', async () => {
     const r = await estoqueController.reindexar();
     $('#badgeIndex').textContent = `${r.documents} docs indexados · vocab ${r.vocabulary}`;
-    alert(`Reindexado: ${r.documents} documentos, ${r.vocabulary} termos no vocabulário.`);
+    toast(`Pronto! O assistente agora conhece ${r.documents} documentos.`, 'success');
   });
 }
 

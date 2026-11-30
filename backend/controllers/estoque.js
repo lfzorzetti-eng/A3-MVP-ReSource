@@ -1,8 +1,9 @@
-/** Dados da empresa, materiais (RF04), resíduos e movimentações. */
+/** Dados da empresa, materiais (RF04), parceiros, resíduos e movimentações. */
 
 const db = require('../infrastructure/db');
 const vetores = require('../infrastructure/vetores');
 const auditoria = require('../infrastructure/auditoria');
+const { situacaoCertificado, custoReferencia, valorarResiduo, validarResiduo } = require('../entities/valoracao');
 
 const CAMPOS_MATERIAL = ['nome', 'categoria', 'unidade', 'saldo', 'custo_unitario', 'fornecedor', 'localizacao', 'risco', 'descricao'];
 
@@ -59,21 +60,51 @@ async function excluirMaterial(req, res) {
   res.json({ ok: true });
 }
 
+// ------------------------------------------------------------ parceiros
+
+/** Parceiros de destinação com a situação do certificado hoje. */
+async function listarParceiros(req, res) {
+  const rows = await db.collection('parceiros').all();
+  res.json(rows.map((p) => ({ ...p, certificado_situacao: situacaoCertificado(p.certificado) })));
+}
+
 // ------------------------------------------------------------ resíduos
 
-const listarResiduos = async (req, res) => res.json(await db.collection('residuos').all());
+/** Resíduos com parceiro, preço e ganho calculados (o banco guarda só as quantidades). */
+async function residuosValorados() {
+  const [residuos, parceiros, materiais] = await Promise.all([
+    db.collection('residuos').all(), db.collection('parceiros').all(), db.collection('materiais').all(),
+  ]);
+  const referencia = custoReferencia(materiais);
+  return residuos.map((r) => valorarResiduo(r, { parceiros, referencia }));
+}
+
+const listarResiduos = async (req, res) => res.json(await residuosValorados());
 
 async function criarResiduo(req, res) {
-  const { nome, categoria, quantidade_kg, classe, destino_atual, fornecedor_destino } = req.body || {};
+  const { nome, categoria, quantidade_kg, reaproveitado_kg, classe, destino_atual, parceiro_id, origem } = req.body || {};
   if (!nome) return res.status(400).json({ error: 'nome é obrigatório' });
+  const dados = {
+    nome, categoria: categoria || 'Geral', classe: classe || 'Não perigoso',
+    quantidade_kg: Number(quantidade_kg) || 0, reaproveitado_kg: Number(reaproveitado_kg) || 0,
+    parceiro_id: parceiro_id || '',
+  };
+  const parceiros = await db.collection('parceiros').all();
+  const erro = validarResiduo(dados, parceiros);
+  if (erro) return res.status(400).json({ error: erro });
+
+  const parceiro = parceiros.find((p) => p._id === dados.parceiro_id);
+  const tudoReaproveitado = dados.quantidade_kg > 0 && dados.reaproveitado_kg === dados.quantidade_kg;
   const doc = await db.collection('residuos').insertOne({
-    nome, categoria: categoria || 'Geral', quantidade_kg: Number(quantidade_kg) || 0,
-    classe: classe || 'Não perigoso', destino_atual: destino_atual || 'Triagem pendente',
-    gerado_em: new Date().toISOString().slice(0, 10), fornecedor_destino: fornecedor_destino || '',
+    ...dados,
+    destino_atual: destino_atual || (tudoReaproveitado ? 'Reaproveitamento interno' : parceiro?.servico || 'Triagem pendente'),
+    gerado_em: new Date().toISOString().slice(0, 10),
+    fornecedor_destino: parceiro?.nome || '',
   });
   await vetores.rebuild();
-  await auditoria.registrar('Registro de resíduo', `${nome} (${doc.quantidade_kg} kg)`, req.user);
-  res.status(201).json(doc);
+  await auditoria.registrar('Registro de resíduo', `${nome} (${doc.quantidade_kg} kg, ${doc.reaproveitado_kg} kg reaproveitados${parceiro ? `, parceiro ${parceiro.nome}` : ''})${origem === 'agente' ? ' via agente IA' : ''}`, req.user);
+  const materiais = await db.collection('materiais').all();
+  res.status(201).json(valorarResiduo(doc, { parceiros, referencia: custoReferencia(materiais) }));
 }
 
 // ------------------------------------------------------------ movimentações
@@ -91,5 +122,5 @@ async function listarMovimentacoes(req, res) {
 module.exports = {
   empresa, indicadores, politicas,
   filtrarMateriais, listarMateriais, criarMaterial, atualizarMaterial, excluirMaterial,
-  listarResiduos, criarResiduo, listarMovimentacoes,
+  listarParceiros, residuosValorados, listarResiduos, criarResiduo, listarMovimentacoes,
 };

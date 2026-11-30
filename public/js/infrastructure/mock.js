@@ -10,6 +10,8 @@ import { SEED, USUARIOS, SENHA_DEMO } from './mock-dados.js';
 import { local } from './armazenamento.js';
 import { erroApi } from './erros.js';
 import { CAMPOS_MATERIAL } from '../entities/catalogo.js';
+import { situacaoCertificado, custoReferencia, valorarResiduo, resumirGanhos, validarResiduo } from '../entities/valoracao.js';
+import { pedeRegistro, extrairResiduo, montarRascunho, respostaRegistro } from '../entities/registro.js';
 
 const CHAVE = 'resource_mock_db';
 const LATENCIA_MS = 120;
@@ -35,6 +37,8 @@ function carregar() {
     banco = { ...copia(SEED), conversas: [] };
     persistir();
   }
+  // banco salvo antes de existir a coleção (ex.: parceiros) recebe a do seed
+  for (const [k, v] of Object.entries(SEED)) if (Array.isArray(v) && !banco[k]) banco[k] = copia(v);
   return banco;
 }
 
@@ -59,6 +63,13 @@ const usuarioDoToken = (token) => {
 };
 const ehPerigoso = (r) => r.classe.includes('Perigoso');
 
+/** Resíduos com parceiro, preço e ganho calculados, como no back. */
+function residuosValorados() {
+  const { residuos, parceiros, materiais } = carregar();
+  const referencia = custoReferencia(materiais);
+  return residuos.map((r) => valorarResiduo(r, { parceiros, referencia }));
+}
+
 function auditar(evento, detalhe, u) {
   carregar().auditorias.push({
     _id: novoId(), evento, detalhe, data: agora(),
@@ -81,6 +92,7 @@ function buscar(pergunta, k = 4) {
   const docs = [
     ...b.materiais.map((m) => ({ collection: 'materiais', label: m.nome, texto: `${m.nome} ${m.categoria} ${m.descricao} risco ${m.risco} saldo ${m.saldo} ${m.unidade}`, payload: m })),
     ...b.residuos.map((r) => ({ collection: 'residuos', label: r.nome, texto: `${r.nome} ${r.categoria} ${r.classe} destino ${r.destino_atual}`, payload: r })),
+    ...b.parceiros.map((p) => ({ collection: 'parceiros', label: p.nome, texto: `${p.nome} parceiro ${p.servico} ${Object.keys(p.precos).join(' ')} ${p.classes.join(' ')} certificado ${p.certificado.tipo}`, payload: p })),
     ...b.politicas.map((p) => ({ collection: 'politicas', label: p.titulo, texto: `${p.titulo} ${p.texto}`, payload: p })),
   ];
   const q = termos(pergunta).map((w) => w.slice(0, 5));
@@ -140,7 +152,7 @@ rota('GET', '/health', () => {
     ok: true,
     mock: true,
     mongo: { simulated: true, degraded: false, database: 'mock (navegador)', materiais: b.materiais.length, residuos: b.residuos.length },
-    vector: { documents: b.materiais.length + b.residuos.length + b.politicas.length, vocabulary: 0 },
+    vector: { documents: b.materiais.length + b.residuos.length + b.parceiros.length + b.politicas.length, vocabulary: 0 },
     llm: { provider: 'mock', model: 'mock', available: false, models: [] },
     admin: { reset: false },
   };
@@ -165,7 +177,8 @@ rota('GET', '/dashboard', () => {
       residuos_perigosos: residuos.filter(ehPerigoso).length,
     },
     residuos_por_categoria: porCategoria,
-    ultimas_movimentacoes: movimentacoes.slice(-5).reverse(),
+    ganhos: resumirGanhos(residuosValorados()),
+    ultimas_movimentacoes: movimentacoes.slice(-5).reverse().map((mv) => ({ ...mv, material_nome: materiais.find((m) => m._id === mv.material_id)?.nome || '—' })),
   };
 });
 
@@ -208,17 +221,29 @@ rota('DELETE', '/materiais/:id', ({ params, u }) => {
   return { ok: true };
 }, { permissao: 'materiais:write' });
 
-rota('GET', '/residuos', () => [...carregar().residuos]);
+rota('GET', '/parceiros', () => carregar().parceiros.map((p) => ({ ...p, certificado_situacao: situacaoCertificado(p.certificado) })));
+
+rota('GET', '/residuos', () => residuosValorados());
 
 rota('POST', '/residuos', ({ json, u }) => {
   if (!json?.nome) throw erroApi('nome é obrigatório', { status: 400 });
+  const dados = {
+    nome: json.nome, categoria: json.categoria || 'Geral', classe: json.classe || 'Não perigoso',
+    quantidade_kg: Number(json.quantidade_kg) || 0, reaproveitado_kg: Number(json.reaproveitado_kg) || 0,
+    parceiro_id: json.parceiro_id || '',
+  };
+  const { parceiros, materiais } = carregar();
+  const erro = validarResiduo(dados, parceiros);
+  if (erro) throw erroApi(erro, { status: 400 });
+  const parceiro = parceiros.find((p) => p._id === dados.parceiro_id);
+  const tudoReaproveitado = dados.quantidade_kg > 0 && dados.reaproveitado_kg === dados.quantidade_kg;
   const doc = inserir('residuos', {
-    nome: json.nome, categoria: json.categoria || 'Geral', quantidade_kg: Number(json.quantidade_kg) || 0,
-    classe: json.classe || 'Não perigoso', destino_atual: json.destino_atual || 'Triagem pendente',
-    gerado_em: agora().slice(0, 10), fornecedor_destino: json.fornecedor_destino || '',
+    ...dados,
+    destino_atual: json.destino_atual || (tudoReaproveitado ? 'Reaproveitamento interno' : parceiro?.servico || 'Triagem pendente'),
+    gerado_em: agora().slice(0, 10), fornecedor_destino: parceiro?.nome || '',
   });
-  auditar('Registro de resíduo', `${doc.nome} (${doc.quantidade_kg} kg)`, u);
-  return doc;
+  auditar('Registro de resíduo', `${doc.nome} (${doc.quantidade_kg} kg, ${doc.reaproveitado_kg} kg reaproveitados${parceiro ? `, parceiro ${parceiro.nome}` : ''})${json.origem === 'agente' ? ' via agente IA' : ''}`, u);
+  return valorarResiduo(doc, { parceiros, referencia: custoReferencia(materiais) });
 }, { permissao: 'residuos:write' });
 
 rota('GET', '/auditorias', () => carregar().auditorias.slice().reverse().slice(0, LIMITE_AUDITORIA));
@@ -239,7 +264,7 @@ rota('POST', '/auditorias/excluir', ({ json, u }) => {
 
 rota('POST', '/rag/reindex', ({ u }) => {
   const b = carregar();
-  const documents = b.materiais.length + b.residuos.length + b.politicas.length;
+  const documents = b.materiais.length + b.residuos.length + b.parceiros.length + b.politicas.length;
   auditar('Reindexação vetorial', `${documents} documentos (mock)`, u);
   return { ok: true, documents, vocabulary: 0 };
 }, { permissao: 'rag:reindex' });
@@ -270,15 +295,32 @@ rota('DELETE', '/chats/:id', ({ params, u }) => {
   return { ok: true };
 });
 
+/** Pedido de registro no chat: só o rascunho (regras, sem LLM), como no back. */
+function rascunhoRegistro(message, u) {
+  if (!pode(u, 'residuos:write')) return { reply: `Seu perfil (${u.roleLabel}) não pode registrar resíduos. Peça a quem tem o perfil Analista de Resíduos, Gestor Ambiental ou Administrador.`, acao: null };
+  const { parceiros, materiais } = carregar();
+  const rascunho = montarRascunho(extrairResiduo(message, parceiros), parceiros);
+  const erro = rascunho.faltando.length ? null : validarResiduo(rascunho.dados, parceiros);
+  const v = valorarResiduo(rascunho.dados, { parceiros, referencia: custoReferencia(materiais) });
+  const acao = rascunho.faltando.length || erro ? null : {
+    tipo: 'registrar_residuo',
+    dados: rascunho.dados,
+    previa: { destinado_kg: v.destinado_kg, parceiro: v.parceiro, tipo_preco: v.tipo_preco, preco_kg: v.preco_kg, receita_brl: v.receita_brl, custo_brl: v.custo_brl, economia_brl: v.economia_brl },
+  };
+  return { reply: respostaRegistro(rascunho, erro), acao };
+}
+
 rota('POST', '/chat', ({ json, u }) => {
   const message = json?.message;
   if (!message || typeof message !== 'string') throw erroApi('message é obrigatório', { status: 400 });
-  const hits = buscar(message, 4);
-  const reply = hits.length
+  const registro = pedeRegistro(message) ? rascunhoRegistro(message, u) : null;
+  const hits = registro ? [] : buscar(message, 4);
+  const reply = registro ? registro.reply : hits.length
     ? `Modo demonstração (sem servidor). Documentos mais próximos da pergunta:\n\n${hits.map((h, i) => `${i + 1}. ${h.label} (${h.collection})`).join('\n')}`
     : 'Modo demonstração (sem servidor). Não encontrei documentos relacionados a essa pergunta.';
+  const acao = registro?.acao || null;
   const sources = hits.map((h) => ({ collection: h.collection, score: Number(h.score.toFixed(3)), label: h.label }));
-  const meta = { source: 'mock', model: 'mock', latency_ms: latencia, sources };
+  const meta = { source: 'mock', model: 'mock', latency_ms: latencia, sources, ...(acao ? { acao } : {}) };
 
   let c = json.chatId ? conversaDe(json.chatId, u) : null;
   const msgs = [{ role: 'user', content: message }, { role: 'assistant', content: reply, meta }];
@@ -289,8 +331,8 @@ rota('POST', '/chat', ({ json, u }) => {
     if (c.titulo === 'Nova conversa') c.titulo = tituloConversa(message);
     c.updated_at = agora();
   }
-  auditar('Consulta RAG', `"${message.slice(0, 80)}" (${hits.length} docs, mock)`, u);
-  return { reply, source: 'mock', model: 'mock', latency_ms: latencia, chatId: c._id, sources };
+  auditar(registro ? 'Rascunho de registro (agente)' : 'Consulta RAG', `"${message.slice(0, 80)}" (${registro ? (acao ? 'pronto' : 'incompleto') : `${hits.length} docs`}, mock)`, u);
+  return { reply, source: 'mock', model: 'mock', latency_ms: latencia, chatId: c._id, sources, acao };
 }, { permissao: 'chat:use' });
 
 rota('POST', '/estoque/analise', ({ u }) => {

@@ -149,6 +149,31 @@ async function main() {
     console.log('  ok  escrita confirmada no MongoDB');
   }
 
+  // ---- parceiros certificados, resíduo valorado e ganho por fonte ----
+  r = await call('GET', '/api/parceiros');
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.body.length > 0 && r.body[0].certificado_situacao, 'parceiros sem situação do certificado');
+  const ganhoAntes = (await call('GET', '/api/dashboard')).body.ganhos.fontes;
+  r = await call('POST', '/api/residuos', { nome: 'Sucata de teste', categoria: 'Metal', classe: 'Não perigoso', quantidade_kg: 50, reaproveitado_kg: 10, parceiro_id: 'par04' });
+  assert.strictEqual(r.status, 201);
+  assert.strictEqual(r.body.destinado_kg, 40);
+  assert.strictEqual(r.body.receita_brl, 208);
+  r = await call('POST', '/api/residuos', { nome: 'Vidro', categoria: 'Vidro', classe: 'Não perigoso', quantidade_kg: 5, parceiro_id: 'par07' });
+  assert.strictEqual(r.status, 400, 'parceiro com certificado vencido deveria ser recusado');
+  const ganhoDepois = (await call('GET', '/api/dashboard')).body.ganhos.fontes;
+  assert.strictEqual(ganhoDepois.receita_brl, ganhoAntes.receita_brl + 208);
+  console.log('  ok  parceiros certificados + resíduo valorado + ganho por fonte');
+
+  // ---- registro de resíduo pedido ao agente: rascunho, depois confirmação ----
+  r = await call('POST', '/api/chat', { message: 'Registre 30 kg de sucata de alumínio, 5 kg voltam para a produção' });
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.body.acao, 'agente deveria devolver um rascunho de registro');
+  assert.strictEqual(r.body.acao.dados.categoria, 'Metal');
+  assert.strictEqual(r.body.acao.dados.quantidade_kg, 30);
+  r = await call('POST', '/api/residuos', { ...r.body.acao.dados, origem: 'agente' });
+  assert.strictEqual(r.status, 201);
+  console.log(`  ok  registro pelo agente (rascunho + confirmação)`);
+
   // ---- busca vetorial (RF02) ----
   r = await call('GET', '/api/rag/search?q=solvente');
   assert.strictEqual(r.status, 200);

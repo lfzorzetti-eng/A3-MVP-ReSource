@@ -32,6 +32,9 @@ export const chatController = {
     historico = [];
   },
 
+  /** Grava o resíduo que o agente preparou, como se a pessoa tivesse usado o formulário. */
+  confirmarRegistro: (dados) => api.residuos.registrar({ ...dados, origem: 'agente' }),
+
   /** Envia a pergunta com o histórico anterior; guarda a resposta no histórico. */
   async enviar(texto) {
     historico.push({ role: 'user', content: texto });

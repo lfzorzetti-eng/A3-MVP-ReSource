@@ -1,4 +1,4 @@
-/** Materiais (RF04) e resíduos: listagem, cadastro, edição e exclusão. */
+/** Materiais (RF04): listagem, cadastro, edição e exclusão. */
 
 import { api } from '../infrastructure/index.js';
 import { CAMPOS_MATERIAL } from '../entities/catalogo.js';
@@ -42,7 +42,4 @@ export const estoqueController = {
 
   excluir: (id) => api.materiais.excluir(id),
   reindexar: () => api.agente.reindexar(),
-
-  listarResiduos: () => api.residuos.listar(),
-  registrarResiduo: (dados) => api.residuos.registrar(numeros(dados, ['quantidade_kg'])),
 };

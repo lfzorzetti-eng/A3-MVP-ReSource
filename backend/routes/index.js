@@ -30,11 +30,12 @@ r.get('/empresa', login, wrap(estoque.empresa));
 r.get('/indicadores', login, wrap(estoque.indicadores));
 r.get('/politicas', login, wrap(estoque.politicas));
 
-// materiais (RF04), resíduos e movimentações
+// materiais (RF04), parceiros, resíduos e movimentações
 r.get('/materiais', login, wrap(estoque.listarMateriais));
 r.post('/materiais', login, allow('materiais:write'), wrap(estoque.criarMaterial));
 r.put('/materiais/:id', login, allow('materiais:write'), wrap(estoque.atualizarMaterial));
 r.delete('/materiais/:id', login, allow('materiais:write'), wrap(estoque.excluirMaterial));
+r.get('/parceiros', login, wrap(estoque.listarParceiros));
 r.get('/residuos', login, wrap(estoque.listarResiduos));
 r.post('/residuos', login, allow('residuos:write'), wrap(estoque.criarResiduo));
 r.get('/movimentacoes', login, wrap(estoque.listarMovimentacoes));

@@ -9,8 +9,11 @@ const perfis = require('../../backend/entities/perfis');
 const sessao = require('../../backend/infrastructure/sessao');
 const { stem, tokenize } = require('../../backend/infrastructure/vetores');
 const agente = require('../../backend/controllers/agente');
-const { resumirPainel, idsParaExcluir } = require('../../backend/controllers/painel');
+const { resumirPainel, idsParaExcluir, comNomeDoMaterial } = require('../../backend/controllers/painel');
 const { filtrarMateriais } = require('../../backend/controllers/estoque');
+const valoracao = require('../../backend/entities/valoracao');
+const registro = require('../../backend/entities/registro');
+const seed = require('../../data/seed.json');
 
 test('perfis: cinco usuários, sem senha no usuário público', () => {
   assert.strictEqual(perfis.demoUsers().length, 5);
@@ -104,4 +107,110 @@ test('estoque: filtro por categoria e busca livre', () => {
   assert.strictEqual(filtrarMateriais(rows, { categoria: 'plástico' }).length, 1);
   assert.strictEqual(filtrarMateriais(rows, { q: 'ins-002' })[0].nome, 'Solvente');
   assert.strictEqual(filtrarMateriais(rows, {}).length, 2);
+});
+
+// ------------------------------------------------------------ valoração dos resíduos
+
+const HOJE = '2026-11-30';
+const ctxSeed = () => ({ parceiros: seed.parceiros, referencia: valoracao.custoReferencia(seed.materiais), hoje: HOJE });
+
+test('certificado: válido, vencendo (até 60 dias), vencido e ausente', () => {
+  const { situacaoCertificado: s } = valoracao;
+  assert.deepStrictEqual(s({ valido_ate: '2028-03-10' }, HOJE).status, 'valido');
+  assert.deepStrictEqual(s({ valido_ate: '2027-01-10' }, HOJE), { status: 'vencendo', dias: 41 });
+  assert.deepStrictEqual(s({ valido_ate: '2026-11-29' }, HOJE), { status: 'vencido', dias: -1 });
+  assert.strictEqual(s(null, HOJE).status, 'sem');
+});
+
+test('custo de referência: média por kg da matéria-prima, ignora outras unidades e custo zero', () => {
+  const ref = valoracao.custoReferencia(seed.materiais);
+  assert.strictEqual(ref['Plástico'], 8.1);
+  assert.strictEqual(ref['Metal'], 15.55);
+  assert.strictEqual(ref['Químico'], undefined);
+});
+
+test('resíduo valorado: parte reaproveitada sai da conta do parceiro', () => {
+  const r = valoracao.valorarResiduo(seed.residuos.find((x) => x._id === 'r001'), ctxSeed());
+  assert.strictEqual(r.destinado_kg, 120);
+  assert.strictEqual(r.receita_brl, 216);
+  assert.strictEqual(r.custo_brl, 0);
+  assert.strictEqual(r.economia_brl, 486);
+  assert.strictEqual(r.parceiro.nome, 'ReciclaPlast');
+});
+
+test('resíduo valorado: registro antigo sem parceiro_id acha o parceiro pelo nome; reaproveitado nunca passa do gerado', () => {
+  const r = valoracao.valorarResiduo({ nome: 'x', categoria: 'Químico', quantidade_kg: 10, reaproveitado_kg: 50, fornecedor_destino: 'ecotermo' }, ctxSeed());
+  assert.strictEqual(r.parceiro._id, 'par02');
+  assert.strictEqual(r.reaproveitado_kg, 10);
+  assert.strictEqual(r.destinado_kg, 0);
+  assert.strictEqual(r.custo_brl, 0);
+});
+
+test('ganho por fonte do seed: reaproveitamento, venda, descarte e saldo', () => {
+  const ctx = ctxSeed();
+  const g = valoracao.resumirGanhos(seed.residuos.map((r) => valoracao.valorarResiduo(r, ctx)));
+  assert.deepStrictEqual(
+    { e: g.fontes.economia_brl, v: g.fontes.receita_brl, c: g.fontes.custo_brl, s: g.fontes.saldo_brl, kg: g.fontes.reaproveitado_kg },
+    { e: 996, v: 806, c: 440.4, s: 1361.6, kg: 160 }
+  );
+  const quimico = g.por_categoria.find((c) => c.categoria === 'Químico');
+  assert.strictEqual(quimico.saldo_brl, -390);
+  assert.strictEqual(g.por_categoria.at(-1).categoria, 'Químico', 'pior saldo por último');
+});
+
+test('validarResiduo: quantidades, parceiro compatível e certificado vencido', () => {
+  const v = (d) => valoracao.validarResiduo({ categoria: 'Plástico', classe: 'Não perigoso', quantidade_kg: 10, ...d }, seed.parceiros, HOJE);
+  assert.strictEqual(v({ parceiro_id: 'par01', reaproveitado_kg: 4 }), null);
+  assert.strictEqual(v({}), null, 'sem parceiro é permitido (triagem pendente)');
+  assert.match(v({ reaproveitado_kg: 11 }), /não pode passar/);
+  assert.match(v({ parceiro_id: 'par02' }), /não recebe/);
+  assert.match(v({ parceiro_id: 'nada' }), /não encontrado/);
+  assert.match(v({ categoria: 'Vidro', parceiro_id: 'par07' }), /vencido/);
+});
+
+// ------------------------------------------------------------ registro pelo chat
+
+test('registro: só reconhece pedido com verbo e quantidade em kg', () => {
+  assert.ok(registro.pedeRegistro('Registre 50 kg de sucata de alumínio'));
+  assert.ok(registro.pedeRegistro('cadastra 12,5kg de papelão'));
+  assert.ok(!registro.pedeRegistro('como registrar um resíduo?'));
+  assert.ok(!registro.pedeRegistro('qual o saldo de 50 kg de PET?'));
+});
+
+test('registro: lê quantidade, parte reaproveitada (kg ou %), categoria, classe, parceiro e nome', () => {
+  const e = (t) => registro.extrairResiduo(t, seed.parceiros);
+  assert.deepStrictEqual(e('Registre 50 kg de sucata de alumínio, 10 kg voltam para a produção'), {
+    nome: 'Sucata de alumínio', categoria: 'Metal', classe: 'Não perigoso', quantidade_kg: 50, reaproveitado_kg: 10, parceiro: '',
+  });
+  const pet = e('cadastra 100kg de PET para a ReciclaPlast com 40% reaproveitado');
+  assert.deepStrictEqual([pet.nome, pet.categoria, pet.reaproveitado_kg, pet.parceiro], ['PET', 'Plástico', 40, 'ReciclaPlast']);
+  assert.strictEqual(e('registre 20 kg de resíduo de óleo').classe, 'Perigoso - classe I');
+  assert.strictEqual(e('registre 5 kg de aparas para a MetalForte').categoria, '', 'nome do parceiro não vira categoria');
+  assert.strictEqual(e('reaproveitando 10 kg, registre 50 kg de aparas de madeira').quantidade_kg, 50);
+});
+
+test('registro: LLM vale quando válido, senão ficam as regras', () => {
+  const regras = { nome: 'A', categoria: 'Metal', classe: 'Não perigoso', quantidade_kg: 50, reaproveitado_kg: 10, parceiro: '' };
+  const m = registro.mesclarExtracao(regras, { nome: 'Sucata', categoria: 'Inventada', quantidade_kg: -1, reaproveitado_kg: 5 });
+  assert.deepStrictEqual(m, { ...regras, nome: 'Sucata', reaproveitado_kg: 5 });
+  assert.strictEqual(registro.mesclarExtracao(regras, 'lixo'), regras);
+});
+
+test('registro: rascunho sugere parceiro certificado e troca o citado que não serve', () => {
+  const base = { nome: 'X', classe: 'Não perigoso', quantidade_kg: 10, reaproveitado_kg: 0 };
+  const metal = registro.montarRascunho({ ...base, categoria: 'Metal', parceiro: '' }, seed.parceiros, HOJE);
+  assert.strictEqual(metal.dados.parceiro_id, 'par04');
+  assert.ok(metal.parceiro_sugerido);
+  const trocado = registro.montarRascunho({ ...base, categoria: 'Metal', parceiro: 'EcoTermo' }, seed.parceiros, HOJE);
+  assert.ok(trocado.parceiro_trocado);
+  const vidro = registro.montarRascunho({ ...base, categoria: 'Vidro', parceiro: '' }, seed.parceiros, HOJE);
+  assert.strictEqual(vidro.dados.parceiro_id, '', 'único parceiro de vidro está vencido');
+  const falta = registro.montarRascunho({ ...base, categoria: '', quantidade_kg: null, parceiro: '' }, seed.parceiros, HOJE);
+  assert.strictEqual(falta.faltando.length, 2);
+  assert.match(registro.respostaRegistro(falta, null), /^Para registrar preciso de a quantidade/);
+});
+
+test('painel: movimentação ganha o nome do material', () => {
+  const r = comNomeDoMaterial([{ material_id: 'm1' }, { material_id: 'x' }], [{ _id: 'm1', nome: 'PEAD' }]);
+  assert.deepStrictEqual(r.map((m) => m.material_nome), ['PEAD', '—']);
 });

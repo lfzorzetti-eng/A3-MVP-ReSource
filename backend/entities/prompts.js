@@ -26,4 +26,25 @@ const PROMPT_ANALISE = `Você é o agente de análise de estoque da ReSource. An
 ## Impacto ambiental
 Seja específico, use os números fornecidos, não invente dados. Máximo 300 palavras.`;
 
-module.exports = { promptChat, PROMPT_ANALISE };
+/**
+ * Prompt que extrai um registro de resíduo da mensagem (resposta em JSON).
+ * O modelo só lê a mensagem; quem grava é a pessoa, ao confirmar.
+ */
+function promptRegistro(parceiros, categorias, classes) {
+  const lista = parceiros.map((p) => `- ${p.nome}: ${Object.keys(p.precos || {}).join(', ')} (${(p.classes || []).join(', ')})`).join('\n');
+  return `Extraia da mensagem do usuário os dados de um registro de resíduo industrial. Responda APENAS um objeto JSON com estes campos:
+{"nome": string, "categoria": string, "classe": string, "quantidade_kg": number, "reaproveitado_kg": number, "parceiro": string}
+
+- nome: descrição curta do resíduo, como o usuário escreveu (ex.: "Sucata de alumínio").
+- categoria: uma destas, exatamente: ${categorias.join(', ')}.
+- classe: uma destas, exatamente: ${classes.join(', ')}. Químicos, óleos, solventes e ácidos são perigosos.
+- quantidade_kg: total gerado, em kg.
+- reaproveitado_kg: parte que volta para a produção ou vira produto na própria indústria, em kg (converta porcentagem em kg). 0 se não for citada.
+- parceiro: nome exato de um parceiro da lista abaixo, se o usuário citou; senão "".
+Não invente valores: campo que a mensagem não traz fica "" ou 0.
+
+PARCEIROS:
+${lista}`;
+}
+
+module.exports = { promptChat, PROMPT_ANALISE, promptRegistro };

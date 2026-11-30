@@ -172,80 +172,270 @@ export const SEED = {
       "nome": "Sucata de PEAD",
       "categoria": "Plástico",
       "quantidade_kg": 180,
+      "reaproveitado_kg": 60,
       "classe": "Não perigoso",
       "destino_atual": "Reciclagem externa",
       "gerado_em": "2026-10-01",
-      "fornecedor_destino": "ReciclaPlast"
+      "fornecedor_destino": "ReciclaPlast",
+      "parceiro_id": "par01"
     },
     {
       "_id": "r002",
       "nome": "Resíduo de tinta solvente",
       "categoria": "Químico",
       "quantidade_kg": 35,
+      "reaproveitado_kg": 0,
       "classe": "Perigoso - classe I",
       "destino_atual": "Incinerador licenciado",
       "gerado_em": "2026-10-03",
-      "fornecedor_destino": "EcoTermo"
+      "fornecedor_destino": "EcoTermo",
+      "parceiro_id": "par02"
     },
     {
       "_id": "r003",
       "nome": "Serragem e aparas de madeira",
       "categoria": "Orgânico",
       "quantidade_kg": 420,
+      "reaproveitado_kg": 0,
       "classe": "Não perigoso",
       "destino_atual": "Compostagem",
       "gerado_em": "2026-10-05",
-      "fornecedor_destino": "Cooperativa Local"
+      "fornecedor_destino": "Cooperativa Local",
+      "parceiro_id": "par03"
     },
     {
       "_id": "r004",
       "nome": "Sucata de alumínio",
       "categoria": "Metal",
       "quantidade_kg": 95,
+      "reaproveitado_kg": 0,
       "classe": "Não perigoso",
       "destino_atual": "Reciclagem externa",
       "gerado_em": "2026-10-07",
-      "fornecedor_destino": "MetalForte"
+      "fornecedor_destino": "MetalForte",
+      "parceiro_id": "par04"
     },
     {
       "_id": "r005",
       "nome": "Óleo queimado hidráulico",
       "categoria": "Químico",
       "quantidade_kg": 60,
+      "reaproveitado_kg": 0,
       "classe": "Perigoso - classe I",
       "destino_atual": "Transportadora licenciada",
       "gerado_em": "2026-10-10",
-      "fornecedor_destino": "ÓleoVerde"
+      "fornecedor_destino": "ÓleoVerde",
+      "parceiro_id": "par05"
     },
     {
       "_id": "r006",
       "nome": "Retalhos de papel kraft",
       "categoria": "Papel",
       "quantidade_kg": 250,
+      "reaproveitado_kg": 100,
       "classe": "Não perigoso",
-      "destino_atual": "Compactador interno",
+      "destino_atual": "Reciclagem de aparas",
       "gerado_em": "2026-10-12",
-      "fornecedor_destino": "Papelaria Sul"
+      "fornecedor_destino": "Papelaria Sul",
+      "parceiro_id": "par06"
     },
     {
       "_id": "r007",
       "nome": "Vidro quebrado de teste",
       "categoria": "Vidro",
       "quantidade_kg": 40,
+      "reaproveitado_kg": 0,
       "classe": "Não perigoso",
       "destino_atual": "Triagem manual",
       "gerado_em": "2026-10-14",
-      "fornecedor_destino": "Vidraçaria Oeste"
+      "fornecedor_destino": "Vidraçaria Oeste",
+      "parceiro_id": "par07"
     },
     {
       "_id": "r008",
       "nome": "Resíduo de ácido sulfúrico",
       "categoria": "Químico",
       "quantidade_kg": 20,
+      "reaproveitado_kg": 0,
       "classe": "Perigoso - classe I",
       "destino_atual": "Neutralização externa",
       "gerado_em": "2026-10-15",
-      "fornecedor_destino": "EcoTermo"
+      "fornecedor_destino": "EcoTermo",
+      "parceiro_id": "par02"
+    }
+  ],
+  "parceiros": [
+    {
+      "_id": "par01",
+      "nome": "ReciclaPlast",
+      "cnpj": "23.456.789/0001-10",
+      "cidade": "Joinville/SC",
+      "servico": "Reciclagem externa",
+      "classes": [
+        "Não perigoso"
+      ],
+      "precos": {
+        "Plástico": {
+          "tipo": "receita",
+          "valor_kg": 1.8
+        }
+      },
+      "certificado": {
+        "tipo": "Licença Ambiental de Operação (LAO)",
+        "numero": "LAO 4512/2025",
+        "orgao": "IMA/SC",
+        "emitido_em": "2025-03-10",
+        "valido_ate": "2028-03-10",
+        "escopo": "Recebimento, triagem e reciclagem de plásticos pós-industriais (PEAD, PET, PP)."
+      }
+    },
+    {
+      "_id": "par02",
+      "nome": "EcoTermo",
+      "cnpj": "34.567.890/0001-21",
+      "cidade": "Blumenau/SC",
+      "servico": "Incineração licenciada",
+      "classes": [
+        "Perigoso - classe I"
+      ],
+      "precos": {
+        "Químico": {
+          "tipo": "custo",
+          "valor_kg": 4.8
+        }
+      },
+      "certificado": {
+        "tipo": "Licença Ambiental de Operação (LAO)",
+        "numero": "LAO 1187/2024",
+        "orgao": "IMA/SC",
+        "emitido_em": "2024-08-20",
+        "valido_ate": "2027-08-20",
+        "escopo": "Tratamento térmico e neutralização de resíduos perigosos classe I (solventes, tintas, ácidos)."
+      }
+    },
+    {
+      "_id": "par03",
+      "nome": "Cooperativa Local",
+      "cnpj": "45.678.901/0001-32",
+      "cidade": "Joinville/SC",
+      "servico": "Compostagem e triagem",
+      "classes": [
+        "Não perigoso"
+      ],
+      "precos": {
+        "Orgânico": {
+          "tipo": "custo",
+          "valor_kg": 0.12
+        },
+        "Papel": {
+          "tipo": "receita",
+          "valor_kg": 0.45
+        }
+      },
+      "certificado": {
+        "tipo": "Licença Ambiental de Operação (LAO)",
+        "numero": "LAO 0932/2023",
+        "orgao": "Secretaria de Meio Ambiente de Joinville",
+        "emitido_em": "2023-01-10",
+        "valido_ate": "2027-01-10",
+        "escopo": "Compostagem de resíduos orgânicos e triagem de papel e papelão."
+      }
+    },
+    {
+      "_id": "par04",
+      "nome": "MetalForte",
+      "cnpj": "56.789.012/0001-43",
+      "cidade": "Jaraguá do Sul/SC",
+      "servico": "Reciclagem de metais",
+      "classes": [
+        "Não perigoso"
+      ],
+      "precos": {
+        "Metal": {
+          "tipo": "receita",
+          "valor_kg": 5.2
+        }
+      },
+      "certificado": {
+        "tipo": "Licença Ambiental de Operação (LAO)",
+        "numero": "LAO 2290/2025",
+        "orgao": "IMA/SC",
+        "emitido_em": "2025-05-30",
+        "valido_ate": "2028-05-30",
+        "escopo": "Compra, separação e fundição de sucata ferrosa e não ferrosa (alumínio, aço)."
+      }
+    },
+    {
+      "_id": "par05",
+      "nome": "ÓleoVerde",
+      "cnpj": "67.890.123/0001-54",
+      "cidade": "Itajaí/SC",
+      "servico": "Rerrefino de óleo",
+      "classes": [
+        "Perigoso - classe I"
+      ],
+      "precos": {
+        "Químico": {
+          "tipo": "custo",
+          "valor_kg": 2.1
+        }
+      },
+      "certificado": {
+        "tipo": "Autorização de coleta de óleo lubrificante usado (OLUC)",
+        "numero": "ANP 778/2024",
+        "orgao": "ANP",
+        "emitido_em": "2024-11-30",
+        "valido_ate": "2027-11-30",
+        "escopo": "Coleta e rerrefino de óleo lubrificante usado ou contaminado."
+      }
+    },
+    {
+      "_id": "par06",
+      "nome": "Papelaria Sul",
+      "cnpj": "78.901.234/0001-65",
+      "cidade": "Curitiba/PR",
+      "servico": "Reciclagem de aparas",
+      "classes": [
+        "Não perigoso"
+      ],
+      "precos": {
+        "Papel": {
+          "tipo": "receita",
+          "valor_kg": 0.6
+        }
+      },
+      "certificado": {
+        "tipo": "Licença Ambiental de Operação (LAO)",
+        "numero": "LAO 55120/2025",
+        "orgao": "IAT/PR",
+        "emitido_em": "2025-06-15",
+        "valido_ate": "2027-06-15",
+        "escopo": "Reciclagem de aparas de papel kraft e papelão ondulado."
+      }
+    },
+    {
+      "_id": "par07",
+      "nome": "Vidraçaria Oeste",
+      "cnpj": "89.012.345/0001-76",
+      "cidade": "Chapecó/SC",
+      "servico": "Reciclagem de vidro",
+      "classes": [
+        "Não perigoso"
+      ],
+      "precos": {
+        "Vidro": {
+          "tipo": "receita",
+          "valor_kg": 0.15
+        }
+      },
+      "certificado": {
+        "tipo": "Licença Ambiental de Operação (LAO)",
+        "numero": "LAO 3301/2022",
+        "orgao": "IMA/SC",
+        "emitido_em": "2022-09-30",
+        "valido_ate": "2026-09-30",
+        "escopo": "Triagem e moagem de vidro para reciclagem."
+      }
     }
   ],
   "movimentacoes": [

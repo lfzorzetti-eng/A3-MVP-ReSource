@@ -15,9 +15,10 @@ routes → controllers → infrastructure
 | `controllers/` | regra de cada recurso | validação, montagem da resposta, funções puras exportadas para teste |
 | `controllers/guardas.js` | proteção das rotas | sessão (`requireAuth`), permissão (`requirePermission`), token de admin (`requireAdminToken`), rate limit, `wrap` de async |
 | `infrastructure/` | tudo que fala com fora | `config` (único que lê `process.env`), `db` (MongoDB ou arquivo), `vetores` (TF-IDF), `groq` (LLM + fallback), `sessao` (HMAC), `auditoria` |
-| `entities/` | dados fixos | `perfis.js` (perfis, usuários demo, `can`), `prompts.js` (textos do agente) |
+| `entities/` | dados fixos e regras puras | `perfis.js` (perfis, usuários demo, `can`), `prompts.js` (textos do agente), `valoracao.js` (certificado, preço, reaproveitamento e ganho por fonte), `registro.js` (lê um pedido de registro de resíduo no chat) |
 
 - `app.js` só monta o Express (middlewares, `ready`, `/api`, erro). `server.js` sobe o listener local; `api/index.js` exporta o mesmo app para a Vercel.
+- **Registro pelo agente:** quando a mensagem pede para registrar um resíduo (verbo + kg), `controllers/agente.js` monta um rascunho com o LLM (JSON) e, sempre, com as regras de `entities/registro.js`. A resposta traz `acao`; quem grava é a pessoa ao clicar em "Confirmar registro", pelo `POST /residuos` normal, com a permissão e a auditoria dela.
 - **IA desacoplada (RNF03):** só `controllers/agente.js` e `controllers/painel.js` usam `infrastructure/groq.js`. Rotas de dados nunca dependem dele, e `groq.chat` sempre devolve algo (fallback quando o LLM falha).
 
 ## Front-end (`public/js/`)
@@ -35,7 +36,7 @@ screens → components/ui
 | `controllers/` | estado e regra | conversa atual, item em edição, conversão do formulário, resumo do `/health`. Devolve objetos simples para a tela |
 | `infrastructure/` | fala com a API | transporte `http` ou `mock`, `client`, `sessao`, `erros`, `config`, `recursos/` |
 | `components/ui/` | peças sem regra | `$`, `esc`, formatação, `toast`, markdown, `mostrar`, `preencherOpcoes` |
-| `entities/` | dados fixos | `catalogo.js` (categorias, riscos, classes, constantes), `permissoes.js` (`pode`) |
+| `entities/` | dados fixos e regras puras | `catalogo.js` (categorias, riscos, classes, constantes), `permissoes.js` (`pode`), `valoracao.js` e `registro.js` (cópias das do back, usadas pelo mock e pelas telas; um teste compara cada par) |
 | `models/` | formato da API | só tipos em JSDoc (`tipos.js`) |
 
 Cada camada tem um `index.js` com o contrato público: telas importam de `controllers/index.js`, controllers de `infrastructure/index.js`.
@@ -60,9 +61,10 @@ api.materiais.listar({ q, categoria })      // GET  /materiais
 api.materiais.criar(dados)                  // POST /materiais (exige nome e categoria)
 api.materiais.atualizar(id, dados)          // PUT  /materiais/:id
 api.materiais.excluir(id)                   // DELETE /materiais/:id
-api.residuos.listar()                       // GET  /residuos
-api.residuos.registrar(dados)               // POST /residuos (exige nome)
-api.agente.perguntar(msg, historico, chatId)// POST /chat
+api.parceiros.listar()                      // GET  /parceiros (com certificado_situacao)
+api.residuos.listar()                       // GET  /residuos (com destinado_kg, parceiro, receita/custo/economia)
+api.residuos.registrar(dados)               // POST /residuos (exige nome; parceiro_id precisa receber a categoria/classe e ter certificado em dia; origem: 'agente' marca a auditoria)
+api.agente.perguntar(msg, historico, chatId)// POST /chat (pedido de registro de resíduo devolve `acao` com o rascunho; nada é gravado)
 api.agente.conversas()                      // GET  /chats
 api.agente.abrirConversa(id)                // GET  /chats/:id
 api.agente.excluirConversa(id)              // DELETE /chats/:id
@@ -85,12 +87,12 @@ Erros chegam como `erroApi` com `status`, `semLogin` (401) e `offline`. O `clien
 | Aba | Tela | Controller | Requisito |
 |---|---|---|---|
 | Login | `screens/login.js` | `sessao` | perfis por setor |
-| Dashboard | `screens/dashboard.js` | `dashboard` | RF05, RF01 |
+| Painel | `screens/dashboard.js` | `dashboard` | RF05, RF01 |
 | Estoque | `screens/estoque.js` | `estoque` | RF04, RF02 (reindexar) |
-| Resíduos | `screens/residuos.js` | `estoque` | — |
-| Agente IA | `screens/chat.js` | `chat` | RF03 |
+| Resíduos | `screens/residuos.js` | `residuos` | parceiros certificados, reaproveitamento |
+| Assistente IA | `screens/chat.js` | `chat` | RF03 |
 | Auditoria | `screens/auditoria.js` | `auditoria` | RF06 |
-| Topo | `screens/topo.js` | `status`, `sessao` | status do banco/vetor/LLM |
+| Topo | `screens/topo.js` | `status`, `sessao`, `tema` | status do banco/vetor/LLM, tema claro/escuro |
 
 ## O que é obrigatório testar
 
