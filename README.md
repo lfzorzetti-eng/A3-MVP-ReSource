@@ -15,12 +15,19 @@ resíduos e indicadores ambientais — com rastreabilidade completa de cada resp
 
 Projeto desenvolvido como MVP para a avaliação A3, aplicado à empresa fictícia **EcoNova Indústria**.
 
-**Demo:** https://a3-mvp-resource-backend.vercel.app
+**Link do MVP (publicado na Vercel):** https://a3-mvp-resource-backend.vercel.app/
+
+**Repositório:** https://github.com/lfzorzetti-eng/A3-MVP-ReSource
+
+**Gestão do projeto:** [quadro Kanban no Trello](https://trello.com/invite/b/6ad227c01fbc52a41eac41e5/ATTI2365cea9f5e7db5f405ac4cb3f20ab0b0DB595D8/📌-kanban-resource-checkpoint-2mvp)
+
+**Protótipo (Figma):** [wireframes de baixa fidelidade das telas do MVP](https://www.figma.com/design/yZxKkzssFp7wh9h8jgfTfH)
 
 ---
 
 ## Sumário
 
+- [Integrantes](#integrantes)
 - [Visão geral](#visão-geral)
 - [Funcionalidades](#funcionalidades)
 - [Tecnologias](#tecnologias)
@@ -33,6 +40,20 @@ Projeto desenvolvido como MVP para a avaliação A3, aplicado à empresa fictíc
 - [Segurança](#segurança)
 - [Estrutura do projeto](#estrutura-do-projeto)
 - [Decisões técnicas](#decisões-técnicas)
+- [Gestão do projeto](#gestão-do-projeto)
+- [Status do projeto](#status-do-projeto)
+
+---
+
+## Integrantes
+
+| Nome | RA |
+|---|---|
+| Lucas Fernandes Zorzetti | 1252611974 |
+| Isabela Munhoz de Jesus | 12526161668 |
+| Levi Oliveira Laghetto | 1252612647 |
+
+Universidade Anhembi Morumbi · Projeto e Engenharia de Software · Professora Cassia Assis.
 
 ---
 
@@ -291,3 +312,11 @@ A3-MVP/
   `data/seed.json`. Serve para demonstrar sem servidor e para testar o front de forma previsível.
 - **Cold start do LLM:** o health check do Groq é cacheado por 15 s e o chat não faz verificação
   prévia, evitando que uma conexão lenta em instâncias novas force o fallback sem necessidade.
+
+## Gestão do projeto
+
+O Product Backlog com a priorização MoSCoW, o planejamento das sprints e os riscos estão no quadro Kanban do grupo no Trello: [Kanban ReSource – Checkpoint 2 (MVP)](https://trello.com/invite/b/6ad227c01fbc52a41eac41e5/ATTI2365cea9f5e7db5f405ac4cb3f20ab0b0DB595D8/📌-kanban-resource-checkpoint-2mvp).
+
+## Status do projeto
+
+MVP funcional e publicado em https://a3-mvp-resource-backend.vercel.app. Os testes automatizados (`npm test`) passam: 67 testes de regras de negócio, do mock do front-end e da regra de camadas. Pontos que ficam como demonstração: o MTR emitido pelo sistema (o oficial é emitido no SINIR) e a autenticação por perfis fictícios, que em produção deve ser trocada por um provedor de identidade.

@@ -173,3 +173,8 @@ test('MTR: classe da NBR 10004 e dados do documento', () => {
   assert.strictEqual(m.residuo.quantidade_kg, 40);
   assert.strictEqual(m.gerador.cnpj, seed.empresa.cnpj);
 });
+
+test('renderMd: resposta do assistente com lista numerada e negrito no meio da frase', () => {
+  assert.strictEqual(renderMd('1. **Armazenar** em área coberta (doc [4]).'), '1. <strong>Armazenar</strong> em área coberta (doc [4]).');
+  assert.strictEqual(renderMd('- item um\n- item dois'), '• item um\n• item dois');
+});

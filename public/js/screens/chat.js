@@ -1,6 +1,6 @@
 /** Consultor RAG (RF03): lista de conversas, mensagens e envio. */
 
-import { $, $$, esc, initials, dataCurta, fmtBRL, fmtNum, toast } from '../components/ui/index.js';
+import { $, $$, esc, initials, dataCurta, fmtBRL, fmtNum, renderMd, toast } from '../components/ui/index.js';
 import { chatController, residuosController, sessaoController, mensagemErro } from '../controllers/index.js';
 import { atualizarStatus } from './topo.js';
 
@@ -96,7 +96,7 @@ function desenharConversa(msgs) {
     addMsg('bot', boasVindas());
     return;
   }
-  for (const m of msgs) addMsg(m.role === 'user' ? 'user' : 'bot', esc(m.content) + (m.meta?.acao ? cartaoRegistro(m.meta.acao, false) : ''), m.meta);
+  for (const m of msgs) addMsg(m.role === 'user' ? 'user' : 'bot', (m.role === 'user' ? esc(m.content) : renderMd(m.content)) + (m.meta?.acao ? cartaoRegistro(m.meta.acao, false) : ''), m.meta);
 }
 
 function itemConversa(c, usuario) {
@@ -158,7 +158,7 @@ async function enviar(texto) {
   const digitando = addMsg('bot', '<span class="typing"><i></i><i></i><i></i></span>');
   try {
     const r = await chatController.enviar(texto);
-    digitando.querySelector('.msg-body').innerHTML = esc(r.reply) + (r.acao ? cartaoRegistro(r.acao, true) : '') + metaHtml(r);
+    digitando.querySelector('.msg-body').innerHTML = renderMd(r.reply) + (r.acao ? cartaoRegistro(r.acao, true) : '') + metaHtml(r);
     rolarFim();
     carregarConversas();
     atualizarStatus();
