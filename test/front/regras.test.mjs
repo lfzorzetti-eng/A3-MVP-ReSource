@@ -6,9 +6,9 @@ import { esc, renderMd, initials, riskTag } from '../../public/js/components/ui/
 import { pode } from '../../public/js/entities/permissoes.js';
 import { resumirSaude } from '../../public/js/controllers/status.js';
 import { createRequire } from 'node:module';
-import { barras, nomeFonte, fontesGanho, saudacao } from '../../public/js/controllers/dashboard.js';
+import { barras, nomeFonte, fontesGanho, saudacao, intervaloPeriodo, colunasMensais, csvRelatorio } from '../../public/js/controllers/dashboard.js';
 import { temaEmUso } from '../../public/js/controllers/tema.js';
-import { seloCertificado, opcoesParceiro } from '../../public/js/controllers/residuos.js';
+import { seloCertificado, opcoesParceiro, classeNbr, dadosMtr } from '../../public/js/controllers/residuos.js';
 import * as valoracaoFront from '../../public/js/entities/valoracao.js';
 import * as registroFront from '../../public/js/entities/registro.js';
 import { numeros } from '../../public/js/controllers/estoque.js';
@@ -77,7 +77,11 @@ test('valoração do front e do back dão o mesmo resultado no seed', () => {
     const ctx = { parceiros: seed.parceiros, referencia: v.custoReferencia(seed.materiais), hoje: HOJE };
     const valorados = seed.residuos.map((r) => v.valorarResiduo(r, ctx));
     const erros = seed.residuos.map((r) => v.validarResiduo(r, seed.parceiros, HOJE));
-    return { valorados, ganhos: v.resumirGanhos(valorados), erros, cert: seed.parceiros.map((p) => v.situacaoCertificado(p.certificado, HOJE)) };
+    return {
+      valorados, ganhos: v.resumirGanhos(valorados), erros, cert: seed.parceiros.map((p) => v.situacaoCertificado(p.certificado, HOJE)),
+      evolucao: v.evolucaoMensal(valorados, HOJE), resumos: v.resumosFinanceiros(valorados),
+      periodo: [v.lerPeriodo({ de: '2026-10-01', ate: '2026-10-31' }), v.lerPeriodo({ de: 'x' }), v.noPeriodo('2026-10-05', { de: '2026-10-01' })],
+    };
   };
   assert.deepStrictEqual(contas(valoracaoFront), contas(valoracaoBack));
 });
@@ -129,4 +133,43 @@ test('tema: escolha salva vale mais que o sistema', () => {
   assert.strictEqual(temaEmUso(null, false), 'light');
   assert.strictEqual(temaEmUso('light', true), 'light');
   assert.strictEqual(temaEmUso('lixo', false), 'light');
+});
+
+test('período do painel vira datas', () => {
+  assert.deepStrictEqual(intervaloPeriodo('tudo', '2026-11-30'), {});
+  assert.deepStrictEqual(intervaloPeriodo('mes', '2026-11-30'), { de: '2026-11-01', ate: '2026-11-30' });
+  assert.deepStrictEqual(intervaloPeriodo('mes-passado', '2026-11-30'), { de: '2026-10-01', ate: '2026-10-31' });
+  assert.deepStrictEqual(intervaloPeriodo('mes-passado', '2026-01-15'), { de: '2025-12-01', ate: '2025-12-31' });
+  assert.deepStrictEqual(intervaloPeriodo('trimestre', '2026-11-30'), { de: '2026-09-01', ate: '2026-11-30' });
+  assert.deepStrictEqual(intervaloPeriodo('ano', '2026-11-30'), { de: '2026-01-01', ate: '2026-11-30' });
+});
+
+test('colunas do gráfico: altura relativa ao maior mês e rótulo do mês', () => {
+  const c = colunasMensais([{ mes: '2026-09', gerado_kg: 200, reaproveitado_kg: 50, destinado_kg: 150, saldo_brl: 1 }, { mes: '2026-10', gerado_kg: 400, reaproveitado_kg: 100, destinado_kg: 300, saldo_brl: 2 }]);
+  assert.deepStrictEqual(c.map((x) => [x.rotulo, x.pctReaproveitado, x.pctDestinado]), [['set', 12.5, 37.5], ['out', 25, 75]]);
+  assert.strictEqual(c[1].rotuloLongo, 'out/2026');
+});
+
+test('planilha: BOM, ponto e vírgula, vírgula decimal e aspas quando precisa', () => {
+  const csv = csvRelatorio({
+    periodo: 'Mês passado', empresa: 'EcoNova',
+    ganhos: { fontes: { economia_brl: 10.5, receita_brl: 2, custo_brl: 3, saldo_brl: 9.5 }, por_categoria: [] },
+    residuos: [{ gerado_em: '2026-10-01', nome: 'Sucata; mista', categoria: 'Metal', classe: 'Não perigoso', quantidade_kg: 1.5, reaproveitado_kg: 0, destinado_kg: 1.5, parceiro: { nome: 'X' }, destino_atual: 'Y', receita_brl: 0, custo_brl: 0, economia_brl: 0 }],
+  });
+  assert.ok(csv.startsWith('\ufeffRelatório de resíduos - EcoNova'));
+  assert.ok(csv.includes('Reaproveitamento interno;10,5'));
+  assert.ok(csv.includes('Custo de descarte;-3'));
+  assert.ok(csv.includes('2026-10-01;"Sucata; mista";Metal'));
+});
+
+test('MTR: classe da NBR 10004 e dados do documento', () => {
+  assert.match(classeNbr('Perigoso - classe I'), /^Classe I – Perigoso/);
+  assert.match(classeNbr('Não perigoso'), /^Classe II A/);
+  const m = dadosMtr(
+    { nome: 'Sucata', categoria: 'Metal', classe: 'Não perigoso', destinado_kg: 40, gerado_em: '2026-10-07', destino_atual: 'x', mtr: { numero: 'MTR-2026-000001', emitido_em: '2026-11-30T10:00:00Z', emitido_por: 'Ana' }, parceiro: { _id: 'par04' } },
+    seed.parceiros.find((p) => p._id === 'par04'), seed.empresa,
+  );
+  assert.strictEqual(m.destinador.licenca, 'Licença Ambiental de Operação (LAO) nº LAO 2290/2025');
+  assert.strictEqual(m.residuo.quantidade_kg, 40);
+  assert.strictEqual(m.gerador.cnpj, seed.empresa.cnpj);
 });

@@ -135,11 +135,47 @@
           <h1 tabindex="-1">Como a fábrica está hoje</h1>
           <p class="sub" id="empresaNome">—</p>
         </div>
-        <button class="btn ghost" id="btnRefreshDash">Atualizar dados</button>
+        <div class="actions painel-acoes">
+          <label class="periodo">
+            <span>Período</span>
+            <select id="selPeriodo">
+              <option value="tudo">Todo o período</option>
+              <option value="mes">Este mês</option>
+              <option value="mes-passado">Mês passado</option>
+              <option value="trimestre">Últimos 3 meses</option>
+              <option value="ano">Este ano</option>
+            </select>
+          </label>
+          <button class="btn ghost" id="btnPlanilha" title="Baixa os números do período em planilha (abre no Excel)">Baixar planilha</button>
+          <button class="btn ghost" id="btnRelatorio" title="Abre o relatório do período para imprimir ou salvar em PDF">Relatório em PDF</button>
+          <button class="btn ghost" id="btnRefreshDash">Atualizar dados</button>
+        </div>
       </div>
 
       <h2 class="sr-only">Indicadores principais</h2>
       <div class="kpis" id="kpis" aria-live="polite"></div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2 id="evolucaoTitulo">Evolução mês a mês</h2>
+          <ul class="legenda" aria-label="Legenda">
+            <li><span class="amostra serie-reaproveitado" aria-hidden="true"></span>Volta para a produção</li>
+            <li><span class="amostra serie-destinado" aria-hidden="true"></span>Sai da fábrica</li>
+          </ul>
+        </div>
+        <p class="sub sub-sm" id="evolucaoSub">Quilos de resíduo gerados nos últimos 6 meses.</p>
+        <div class="grafico" id="graficoMensal" role="group" aria-labelledby="evolucaoTitulo"></div>
+        <div class="grafico-dica hidden" id="graficoDica" role="presentation"></div>
+        <details class="grafico-tabela">
+          <summary>Ver como tabela</summary>
+          <div class="table-wrap">
+            <table class="table" id="tblMensal" aria-label="Evolução mês a mês">
+              <thead><tr><th scope="col">Mês</th><th scope="col">Gerado</th><th scope="col">Volta para a produção</th><th scope="col">Sai da fábrica</th><th scope="col">Saldo</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
 
       <div class="grid-2">
         <div class="card">
@@ -166,6 +202,14 @@
           </table>
         </div>
       </div>
+
+      <dialog class="cert-dialog doc-dialog" id="dlgRelatorio" aria-labelledby="relTitulo">
+        <div class="doc-impressao" id="relConteudo"></div>
+        <div class="actions">
+          <button type="button" class="btn primary" data-imprimir>Imprimir ou salvar PDF</button>
+          <form method="dialog"><button class="btn ghost">Fechar</button></form>
+        </div>
+      </dialog>
 
       <div class="card highlight">
         <div class="row-between">
@@ -244,7 +288,7 @@
       </div>
 
       <div class="card hidden" id="formResiduo">
-        <h2>Registrar resíduo</h2>
+        <h2 id="formResiduoTitulo">Registrar resíduo</h2>
         <form id="formRes" class="form-grid">
           <label>Nome *<input name="nome" required></label>
           <label>Categoria
@@ -288,6 +332,14 @@
       <dialog class="cert-dialog" id="dlgCertificado" aria-labelledby="certTitulo">
         <div id="certConteudo"></div>
         <form method="dialog" class="actions"><button class="btn ghost">Fechar</button></form>
+      </dialog>
+
+      <dialog class="cert-dialog doc-dialog" id="dlgMtr" aria-labelledby="mtrTitulo">
+        <div class="doc-impressao" id="mtrConteudo"></div>
+        <div class="actions">
+          <button type="button" class="btn primary" data-imprimir>Imprimir ou salvar PDF</button>
+          <form method="dialog"><button class="btn ghost">Fechar</button></form>
+        </div>
       </dialog>
     </section>
 

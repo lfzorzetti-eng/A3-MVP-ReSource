@@ -24,6 +24,7 @@ Valores tirados de `public/css/style.css`. Mudou o CSS, muda aqui.
 | Cartões de resíduo | colunas automáticas de no mínimo 260px | idem | idem |
 | `.form-grid` | 2 colunas (`.span2` ocupa as duas) | 2 colunas | 1 coluna |
 | Chat (`.chat-layout`) | lista 260px + conversa | 1 coluna (lista em cima) | 1 coluna |
+| Gráfico mensal | 6 colunas iguais, 240px de altura | idem | idem |
 | Barras de resíduo | rótulo 92px · barra · valor 64px | idem | idem |
 
 ## Por tela
@@ -31,7 +32,7 @@ Valores tirados de `public/css/style.css`. Mudou o CSS, muda aqui.
 | Tela | Seções, de cima para baixo |
 |---|---|
 | Login | apresentação dos perfis · painel com formulário · cartões de perfil demo |
-| Painel | saudação + cabeçalho com empresa · KPIs · resíduos por categoria + últimas movimentações · quanto os resíduos rendem (ganho por fonte) · resumo com IA |
+| Painel | saudação + cabeçalho com empresa, período, planilha, PDF e atualizar · KPIs · evolução mês a mês (gráfico + tabela) · resíduos por categoria + últimas movimentações · quanto os resíduos rendem (ganho por fonte) · resumo com IA |
 | Estoque | cabeçalho · filtros (busca, categoria, reindexar) · tabela de materiais · formulário (oculto) |
 | Resíduos | cabeçalho · formulário (oculto) · cartões de resíduo · parceiros certificados |
 | Assistente IA | cabeçalho com status do LLM · suas conversas · mensagens (com cartão de registro) · ideias para começar · campo de envio |

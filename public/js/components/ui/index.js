@@ -70,6 +70,26 @@ export function toast(message, type = 'error') {
   }, TOAST_MS);
 }
 
+/** Baixa um texto como arquivo (planilha, por exemplo). */
+export function baixarArquivo(nome, conteudo, tipo = 'text/csv;charset=utf-8') {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: nome });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Imprime só o documento aberto (MTR ou relatório). No diálogo de impressão
+ * a pessoa escolhe "Salvar como PDF".
+ */
+export function imprimir() {
+  document.body.classList.add('imprimindo');
+  window.addEventListener('afterprint', () => document.body.classList.remove('imprimindo'), { once: true });
+  window.print();
+}
+
 /** Mostra ou esconde um elemento pela classe `hidden`. */
 export const mostrar = (el, visivel = true) => el?.classList.toggle('hidden', !visivel);
 

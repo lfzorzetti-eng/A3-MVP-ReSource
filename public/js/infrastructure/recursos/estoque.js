@@ -24,4 +24,8 @@ export const residuos = {
     exigir(dados?.nome, 'o nome');
     return http.post('/residuos', dados);
   },
+  atualizar: (id, dados) => http.put(`/residuos/${encodeURIComponent(exigir(id, 'o resíduo'))}`, dados),
+  excluir: (id) => http.delete(`/residuos/${encodeURIComponent(exigir(id, 'o resíduo'))}`),
+  /** Emite (ou devolve o já emitido) MTR do resíduo; responde o resíduo com `mtr`. */
+  emitirMtr: (id) => http.post(`/residuos/${encodeURIComponent(exigir(id, 'o resíduo'))}/mtr`),
 };

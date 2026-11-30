@@ -21,6 +21,12 @@ Todos os tokens existem nos dois temas. Texto normal tem contraste de pelo menos
 | `--top-1..3`, `--on-top`, `--top-glass` | topo e apresentação do login (verde-escuro nos dois temas) |
 | `--role-color`, `--on-role` | cor de cada perfil (forte no claro, clara no escuro) |
 
+## Gráfico mensal
+
+- Colunas empilhadas: embaixo "Volta para a produção" (`--serie-reaproveitado`), em cima "Sai da fábrica" (`--serie-destinado`), com 2px de folga entre as partes e topo arredondado.
+- As duas cores passaram no validador de daltonismo nos dois temas. No claro, o verde tem contraste abaixo de 3:1 com o fundo; por isso o gráfico sempre tem legenda, total escrito em cima de cada coluna, dica com os números e "Ver como tabela".
+- Um eixo só (kg). O saldo em R$ fica na dica e na tabela, nunca num segundo eixo.
+
 ## Tipografia
 
 Plus Jakarta Sans (400 a 800), corpo em 15px. Títulos de tela em 26px; texto de apoio (`.sub`) em 14px; menor tamanho usado é 12px (`.sub-xs`).
@@ -56,7 +62,7 @@ Plus Jakarta Sans (400 a 800), corpo em 15px. Títulos de tela em 26px; texto de
 
 ## O que não entra
 
-- Cor ou tamanho escrito direto no JS ou no HTML (`style="..."`). A única exceção é a largura das barras, que vem do dado.
+- Cor ou tamanho escrito direto no JS ou no HTML (`style="..."`). Exceções, porque vêm do dado: largura das barras, altura das colunas do gráfico mensal e posição da dica sobre a coluna.
 - Cor nova fora de `tema.css` (vale para os dois temas).
 - Gradiente além do topo e das barras de resíduo.
 - Emoji na interface.

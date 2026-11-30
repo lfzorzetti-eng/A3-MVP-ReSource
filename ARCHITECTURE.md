@@ -15,10 +15,12 @@ routes → controllers → infrastructure
 | `controllers/` | regra de cada recurso | validação, montagem da resposta, funções puras exportadas para teste |
 | `controllers/guardas.js` | proteção das rotas | sessão (`requireAuth`), permissão (`requirePermission`), token de admin (`requireAdminToken`), rate limit, `wrap` de async |
 | `infrastructure/` | tudo que fala com fora | `config` (único que lê `process.env`), `db` (MongoDB ou arquivo), `vetores` (TF-IDF), `groq` (LLM + fallback), `sessao` (HMAC), `auditoria` |
-| `entities/` | dados fixos e regras puras | `perfis.js` (perfis, usuários demo, `can`), `prompts.js` (textos do agente), `valoracao.js` (certificado, preço, reaproveitamento e ganho por fonte), `registro.js` (lê um pedido de registro de resíduo no chat) |
+| `entities/` | dados fixos e regras puras | `perfis.js` (perfis, usuários demo, `can`), `prompts.js` (textos do agente), `valoracao.js` (certificado, preço, reaproveitamento e ganho por fonte), `registro.js` (lê um pedido de registro de resíduo no chat), `mtr.js` (número, sequência e quando pode emitir o MTR) |
 
 - `app.js` só monta o Express (middlewares, `ready`, `/api`, erro). `server.js` sobe o listener local; `api/index.js` exporta o mesmo app para a Vercel.
 - **Registro pelo agente:** quando a mensagem pede para registrar um resíduo (verbo + kg), `controllers/agente.js` monta um rascunho com o LLM (JSON) e, sempre, com as regras de `entities/registro.js`. A resposta traz `acao`; quem grava é a pessoa ao clicar em "Confirmar registro", pelo `POST /residuos` normal, com a permissão e a auditoria dela.
+- **Período e relatórios:** o painel filtra por `?de=&ate=`. A planilha (CSV) e o relatório em PDF são montados no front com os mesmos dados do painel; o PDF usa a impressão do navegador ("Salvar como PDF"), sem biblioteca.
+- **Assistente e valores:** `infrastructure/vetores.js` indexa também resumos de ganho e custo em texto (total, por categoria e por mês, de `entities/valoracao.js#resumosFinanceiros`), coleção `ganhos`.
 - **IA desacoplada (RNF03):** só `controllers/agente.js` e `controllers/painel.js` usam `infrastructure/groq.js`. Rotas de dados nunca dependem dele, e `groq.chat` sempre devolve algo (fallback quando o LLM falha).
 
 ## Front-end (`public/js/`)
@@ -53,7 +55,7 @@ api.auth.sair()                             // POST /auth/logout
 api.sistema.saude()                         // GET  /health
 api.sistema.restaurar(tokenAdmin)           // POST /reset (header x-admin-token)
 api.painel.empresa()                        // GET  /empresa
-api.painel.dashboard()                      // GET  /dashboard
+api.painel.dashboard({ de, ate })           // GET  /dashboard?de=&ate= (AAAA-MM-DD; vazio = tudo; traz evolucao_mensal dos 6 meses até `ate`)
 api.painel.analisarEstoque()                // POST /estoque/analise
 api.painel.auditorias()                     // GET  /auditorias
 api.painel.excluirAuditorias(ids, token)    // POST /auditorias/excluir (header x-admin-token)
@@ -63,6 +65,9 @@ api.materiais.atualizar(id, dados)          // PUT  /materiais/:id
 api.materiais.excluir(id)                   // DELETE /materiais/:id
 api.parceiros.listar()                      // GET  /parceiros (com certificado_situacao)
 api.residuos.listar()                       // GET  /residuos (com destinado_kg, parceiro, receita/custo/economia)
+api.residuos.atualizar(id, dados)           // PUT  /residuos/:id (409 se já tem MTR)
+api.residuos.excluir(id)                    // DELETE /residuos/:id (409 se já tem MTR)
+api.residuos.emitirMtr(id)                  // POST /residuos/:id/mtr (um por resíduo; precisa de parceiro com certificado em dia)
 api.residuos.registrar(dados)               // POST /residuos (exige nome; parceiro_id precisa receber a categoria/classe e ter certificado em dia; origem: 'agente' marca a auditoria)
 api.agente.perguntar(msg, historico, chatId)// POST /chat (pedido de registro de resíduo devolve `acao` com o rascunho; nada é gravado)
 api.agente.conversas()                      // GET  /chats

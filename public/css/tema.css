@@ -46,6 +46,10 @@
   --top-glass-line: rgba(255, 255, 255, .3);
   --on-role: #ffffff;
 
+  /* séries do gráfico mensal (validadas para daltonismo nos dois temas) */
+  --serie-destinado: #2a78d6;
+  --serie-reaproveitado: #1baf7a;
+
   --backdrop: rgba(10, 25, 23, .45);
   --scroll: #c3d3cf;
   --scroll-hover: #9fb6b1;
@@ -94,6 +98,8 @@
     --info-bg: #0c1e3f;   --info-ink: #93c5fd;
     --out-bg: #3d0a24;    --out-ink: #f9a8d4;
     --on-role: #0b1211;
+    --serie-destinado: #3987e5;
+    --serie-reaproveitado: #199e70;
     --backdrop: rgba(0, 0, 0, .62);
     --scroll: #2b3d3a;
     --scroll-hover: #3a5350;
@@ -137,6 +143,8 @@
   --info-bg: #0c1e3f;   --info-ink: #93c5fd;
   --out-bg: #3d0a24;    --out-ink: #f9a8d4;
   --on-role: #0b1211;
+  --serie-destinado: #3987e5;
+  --serie-reaproveitado: #199e70;
   --backdrop: rgba(0, 0, 0, .62);
   --scroll: #2b3d3a;
   --scroll-hover: #3a5350;

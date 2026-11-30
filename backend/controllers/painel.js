@@ -4,7 +4,7 @@ const db = require('../infrastructure/db');
 const groq = require('../infrastructure/groq');
 const auditoria = require('../infrastructure/auditoria');
 const { PROMPT_ANALISE } = require('../entities/prompts');
-const { resumirGanhos } = require('../entities/valoracao');
+const { resumirGanhos, lerPeriodo, noPeriodo, evolucaoMensal } = require('../entities/valoracao');
 const { residuosValorados } = require('./estoque');
 
 const SALDO_BAIXO = 100;
@@ -36,14 +36,23 @@ function comNomeDoMaterial(movimentacoes, materiais) {
   return movimentacoes.map((mv) => ({ ...mv, material_nome: porId.get(mv.material_id) || '—' }));
 }
 
+/**
+ * Painel do período pedido (?de=AAAA-MM-DD&ate=AAAA-MM-DD; sem datas = tudo).
+ * A evolução mensal mostra sempre os 6 meses que terminam no fim do período.
+ */
 async function dashboard(req, res) {
+  const periodo = lerPeriodo(req.query);
+  if (!periodo) return res.status(400).json({ error: 'período inválido: use de e ate no formato AAAA-MM-DD' });
   const materiais = await db.collection('materiais').all();
-  const residuos = await db.collection('residuos').all();
-  const movimentacoes = await db.collection('movimentacoes').all();
+  const todos = await residuosValorados();
+  const residuos = todos.filter((r) => noPeriodo(r.gerado_em, periodo));
+  const movimentacoes = (await db.collection('movimentacoes').all()).filter((mv) => noPeriodo(mv.data, periodo));
   res.json({
+    periodo,
     indicadores: await db.config('indicadores'),
     ...resumirPainel(materiais, residuos),
-    ganhos: resumirGanhos(await residuosValorados()),
+    ganhos: resumirGanhos(residuos),
+    evolucao_mensal: evolucaoMensal(todos, periodo.ate || undefined),
     ultimas_movimentacoes: comNomeDoMaterial(movimentacoes.slice(-5).reverse(), materiais),
   });
 }

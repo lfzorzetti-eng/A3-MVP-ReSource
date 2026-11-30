@@ -38,6 +38,9 @@ r.delete('/materiais/:id', login, allow('materiais:write'), wrap(estoque.excluir
 r.get('/parceiros', login, wrap(estoque.listarParceiros));
 r.get('/residuos', login, wrap(estoque.listarResiduos));
 r.post('/residuos', login, allow('residuos:write'), wrap(estoque.criarResiduo));
+r.put('/residuos/:id', login, allow('residuos:write'), wrap(estoque.atualizarResiduo));
+r.delete('/residuos/:id', login, allow('residuos:write'), wrap(estoque.excluirResiduo));
+r.post('/residuos/:id/mtr', login, allow('residuos:write'), wrap(estoque.emitirMtr));
 r.get('/movimentacoes', login, wrap(estoque.listarMovimentacoes));
 
 // dashboard (RF05), auditoria (RF06), análise com IA (RF01)

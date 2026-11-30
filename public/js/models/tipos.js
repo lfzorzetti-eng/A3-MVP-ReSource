@@ -80,6 +80,7 @@
  * @property {number} receita_brl   venda ao parceiro
  * @property {number} custo_brl     descarte pago
  * @property {number} economia_brl  matéria-prima que deixa de ser comprada
+ * @property {{numero: string, sequencia: number, emitido_em: string, emitido_por: string}} [mtr]  depois de emitido, o resíduo não muda mais
  */
 
 /**

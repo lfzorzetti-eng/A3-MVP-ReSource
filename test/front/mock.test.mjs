@@ -111,11 +111,48 @@ test('chat: auditor pede registro e recebe recusa, sem rascunho', async () => {
   assert.match(r.reply, /não pode registrar/);
 });
 
+test('resíduo: editar recalcula, MTR trava edição e exclusão, sem MTR dá para excluir', async () => {
+  const t = await entrar('residuos@econova.com');
+  const ed = await enviar('PUT', '/residuos/r004', { reaproveitado_kg: 15 }, t);
+  assert.strictEqual(ed.destinado_kg, 80);
+  assert.strictEqual(ed.receita_brl, 416);
+  await assert.rejects(enviar('PUT', '/residuos/r004', { parceiro_id: 'par02' }, t), (e) => e.status === 400);
+  const m = await enviar('POST', '/residuos/r004/mtr', undefined, t);
+  assert.match(m.mtr.numero, /^MTR-\d{4}-000001$/);
+  assert.strictEqual((await enviar('POST', '/residuos/r004/mtr', undefined, t)).mtr.numero, m.mtr.numero, 'um MTR por resíduo');
+  assert.strictEqual((await enviar('POST', '/residuos/r001/mtr', undefined, t)).mtr.sequencia, 2);
+  await assert.rejects(enviar('PUT', '/residuos/r004', { nome: 'x' }, t), (e) => e.status === 409);
+  await assert.rejects(enviar('DELETE', '/residuos/r004', undefined, t), (e) => e.status === 409);
+  await assert.rejects(enviar('POST', '/residuos/r007/mtr', undefined, t), (e) => e.status === 400 && /vencido/.test(e.message));
+  await enviar('DELETE', '/residuos/r008', undefined, t);
+  assert.ok(!(await enviar('GET', '/residuos', undefined, t)).some((r) => r._id === 'r008'));
+  await assert.rejects(enviar('DELETE', '/residuos/r008', undefined, t), (e) => e.status === 404);
+  const auditor = await entrar('auditor@econova.com');
+  await assert.rejects(enviar('DELETE', '/residuos/r001', undefined, auditor), (e) => e.status === 403);
+});
+
+test('painel por período e evolução mensal', async () => {
+  const t = await entrar('gestor@econova.com');
+  const out = await enviar('GET', '/dashboard?de=2026-10-01&ate=2026-10-31', undefined, t);
+  assert.strictEqual(out.totais.residuos, 8);
+  assert.strictEqual(out.ganhos.fontes.saldo_brl, 1361.6);
+  assert.deepStrictEqual(out.evolucao_mensal.map((m) => m.mes), ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10']);
+  const tudo = await enviar('GET', '/dashboard', undefined, t);
+  assert.strictEqual(tudo.totais.residuos, 16);
+  await assert.rejects(enviar('GET', '/dashboard?de=ontem', undefined, t), (e) => e.status === 400);
+});
+
+test('chat acha os valores de ganho e custo', async () => {
+  const t = await entrar('gestor@econova.com');
+  const r = await enviar('POST', '/chat', { message: 'quanto ganhamos com plástico?' }, t);
+  assert.ok(r.sources.some((s) => s.collection === 'ganhos' && /Plástico/.test(s.label)));
+});
+
 test('reset volta ao seed', async () => {
   const t = await entrar('admin@econova.com');
   await enviar('POST', '/residuos', { nome: 'Extra' }, t);
   await enviar('POST', '/reset', undefined, t);
-  assert.strictEqual((await enviar('GET', '/residuos', undefined, t)).length, 8);
+  assert.strictEqual((await enviar('GET', '/residuos', undefined, t)).length, 16);
 });
 
 test('auditoria: admin exclui só os registros escolhidos e a exclusão fica registrada', async () => {

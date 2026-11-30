@@ -13,6 +13,7 @@ const { resumirPainel, idsParaExcluir, comNomeDoMaterial } = require('../../back
 const { filtrarMateriais } = require('../../backend/controllers/estoque');
 const valoracao = require('../../backend/entities/valoracao');
 const registro = require('../../backend/entities/registro');
+const mtr = require('../../backend/entities/mtr');
 const seed = require('../../data/seed.json');
 
 test('perfis: cinco usuários, sem senha no usuário público', () => {
@@ -151,10 +152,10 @@ test('ganho por fonte do seed: reaproveitamento, venda, descarte e saldo', () =>
   const g = valoracao.resumirGanhos(seed.residuos.map((r) => valoracao.valorarResiduo(r, ctx)));
   assert.deepStrictEqual(
     { e: g.fontes.economia_brl, v: g.fontes.receita_brl, c: g.fontes.custo_brl, s: g.fontes.saldo_brl, kg: g.fontes.reaproveitado_kg },
-    { e: 996, v: 806, c: 440.4, s: 1361.6, kg: 160 }
+    { e: 2564.5, v: 1788, c: 793.5, s: 3559, kg: 400 }
   );
   const quimico = g.por_categoria.find((c) => c.categoria === 'Químico');
-  assert.strictEqual(quimico.saldo_brl, -390);
+  assert.strictEqual(quimico.saldo_brl, -697.5);
   assert.strictEqual(g.por_categoria.at(-1).categoria, 'Químico', 'pior saldo por último');
 });
 
@@ -213,4 +214,61 @@ test('registro: rascunho sugere parceiro certificado e troca o citado que não s
 test('painel: movimentação ganha o nome do material', () => {
   const r = comNomeDoMaterial([{ material_id: 'm1' }, { material_id: 'x' }], [{ _id: 'm1', nome: 'PEAD' }]);
   assert.deepStrictEqual(r.map((m) => m.material_nome), ['PEAD', '—']);
+});
+
+// ------------------------------------------------------------ período, evolução, MTR
+
+test('período: datas válidas, vazio é tudo, ordem trocada é erro', () => {
+  assert.deepStrictEqual(valoracao.lerPeriodo({}), { de: '', ate: '' });
+  assert.deepStrictEqual(valoracao.lerPeriodo({ de: '2026-10-01', ate: '2026-10-31' }), { de: '2026-10-01', ate: '2026-10-31' });
+  assert.strictEqual(valoracao.lerPeriodo({ de: '01/10/2026' }), null);
+  assert.strictEqual(valoracao.lerPeriodo({ de: '2026-11-01', ate: '2026-10-01' }), null);
+  assert.strictEqual(valoracao.lerPeriodo({ de: { $gt: '' } }), null, 'objeto não passa (vira operador no Mongo)');
+  assert.ok(valoracao.noPeriodo('2026-10-31', { de: '2026-10-01', ate: '2026-10-31' }));
+  assert.ok(!valoracao.noPeriodo('2026-11-01', { ate: '2026-10-31' }));
+});
+
+test('evolução mensal: 6 meses terminando no mês pedido, meses vazios zerados', () => {
+  const ctx = ctxSeed();
+  const ev = valoracao.evolucaoMensal(seed.residuos.map((r) => valoracao.valorarResiduo(r, ctx)), '2026-11-30');
+  assert.deepStrictEqual(ev.map((m) => m.mes), ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
+  assert.strictEqual(ev[4].gerado_kg, 1100);
+  assert.strictEqual(ev[4].saldo_brl, 1361.6);
+  assert.strictEqual(ev[5].gerado_kg, 0);
+  assert.deepStrictEqual(valoracao.evolucaoMensal([], '2026-02-10', 3).map((m) => m.mes), ['2025-12', '2026-01', '2026-02']);
+});
+
+test('resumos financeiros para o assistente: total, categorias e meses', () => {
+  const ctx = ctxSeed();
+  const docs = valoracao.resumosFinanceiros(seed.residuos.map((r) => valoracao.valorarResiduo(r, ctx)));
+  assert.strictEqual(docs[0].id, 'total');
+  assert.match(docs[0].texto, /saldo R\$ 3559,00/);
+  assert.ok(docs.some((d) => d.titulo === 'Ganho e custo com Plástico'));
+  assert.ok(docs.some((d) => d.titulo === 'Resíduos de outubro de 2026'));
+});
+
+test('MTR: número, sequência por ano, quando pode emitir e trava de edição', () => {
+  assert.strictEqual(mtr.numeroMtr(2026, 7), 'MTR-2026-000007');
+  assert.strictEqual(mtr.proximaSequencia([{ mtr: { numero: 'MTR-2026-000003', sequencia: 3 } }, { mtr: { numero: 'MTR-2025-000009', sequencia: 9 } }, {}], 2026), 4);
+  const ctx = ctxSeed();
+  const v = (id) => valoracao.valorarResiduo(seed.residuos.find((r) => r._id === id), ctx);
+  assert.strictEqual(mtr.erroMtr(v('r001')), null);
+  assert.match(mtr.erroMtr(v('r007')), /vencido/);
+  assert.match(mtr.erroMtr({ ...v('r001'), parceiro: null }), /parceiro/);
+  assert.match(mtr.erroMtr({ ...v('r001'), destinado_kg: 0 }), /nada sai/);
+  assert.match(mtr.travadoPorMtr({ mtr: { numero: 'MTR-2026-000001' } }), /MTR-2026-000001/);
+  assert.strictEqual(mtr.travadoPorMtr({}), null);
+});
+
+test('prepararResiduo: edição mantém o que não veio e recalcula destino ao trocar parceiro', () => {
+  const { prepararResiduo } = require('../../backend/controllers/estoque');
+  const atual = seed.residuos.find((r) => r._id === 'r001');
+  const so = prepararResiduo({ reaproveitado_kg: 90 }, seed.parceiros, atual);
+  assert.strictEqual(so.doc.reaproveitado_kg, 90);
+  assert.strictEqual(so.doc.nome, 'Sucata de PEAD');
+  assert.strictEqual(so.doc.destino_atual, 'Reciclagem externa');
+  assert.match(prepararResiduo({ reaproveitado_kg: 500 }, seed.parceiros, atual).erro, /não pode passar/);
+  const semParceiro = prepararResiduo({ parceiro_id: '' }, seed.parceiros, atual);
+  assert.strictEqual(semParceiro.doc.destino_atual, 'Triagem pendente');
+  assert.strictEqual(semParceiro.doc.fornecedor_destino, '');
 });

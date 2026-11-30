@@ -6,6 +6,7 @@
  */
 
 const db = require('./db');
+const { custoReferencia, valorarResiduo, resumosFinanceiros } = require('../entities/valoracao');
 
 let index = []; // { id, collection, text, vector, payload }
 let vocab = new Map(); // term -> index
@@ -71,6 +72,12 @@ async function buildCorpus() {
       text: [p.nome, `parceiro ${p.servico}`, ...Object.keys(p.precos || {}), ...(p.classes || []), `certificado ${c.tipo} ${c.numero} ${c.orgao}`, `validade ${c.valido_ate}`].join(' | '),
       payload: p,
     });
+  }
+  // ganho e custo em texto (total, por categoria, por mês): o assistente responde perguntas de valor
+  const [residuos, parceiros, materiais] = await Promise.all([db.collection('residuos').all(), db.collection('parceiros').all(), db.collection('materiais').all()]);
+  const referencia = custoReferencia(materiais);
+  for (const g of resumosFinanceiros(residuos.map((r) => valorarResiduo(r, { parceiros, referencia })))) {
+    docs.push({ id: `ganhos:${g.id}`, collection: 'ganhos', text: `${g.titulo} | ${g.texto}`, payload: { titulo: g.titulo, texto: g.texto } });
   }
   for (const p of await db.collection('politicas').all()) {
     docs.push({

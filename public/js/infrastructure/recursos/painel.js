@@ -1,8 +1,9 @@
-import { http } from '../client.js';
+import { http, qs } from '../client.js';
 
 export const painel = {
   empresa: () => http.get('/empresa'),
-  dashboard: () => http.get('/dashboard'),
+  /** `periodo` = { de, ate } em AAAA-MM-DD; vazio = tudo. */
+  dashboard: ({ de = '', ate = '' } = {}) => http.get(`/dashboard${qs({ de, ate })}`),
   /** Relatório executivo do agente (RF01). Pode levar até ~60 s com o LLM. */
   analisarEstoque: () => http.post('/estoque/analise'),
   /** @returns {Promise<import('../../models/tipos.js').Auditoria[]>} */

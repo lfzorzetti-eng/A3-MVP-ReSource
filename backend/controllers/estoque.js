@@ -4,6 +4,7 @@ const db = require('../infrastructure/db');
 const vetores = require('../infrastructure/vetores');
 const auditoria = require('../infrastructure/auditoria');
 const { situacaoCertificado, custoReferencia, valorarResiduo, validarResiduo } = require('../entities/valoracao');
+const { numeroMtr, proximaSequencia, erroMtr, travadoPorMtr } = require('../entities/mtr');
 
 const CAMPOS_MATERIAL = ['nome', 'categoria', 'unidade', 'saldo', 'custo_unitario', 'fornecedor', 'localizacao', 'risco', 'descricao'];
 
@@ -81,30 +82,106 @@ async function residuosValorados() {
 
 const listarResiduos = async (req, res) => res.json(await residuosValorados());
 
-async function criarResiduo(req, res) {
-  const { nome, categoria, quantidade_kg, reaproveitado_kg, classe, destino_atual, parceiro_id, origem } = req.body || {};
-  if (!nome) return res.status(400).json({ error: 'nome é obrigatório' });
-  const dados = {
-    nome, categoria: categoria || 'Geral', classe: classe || 'Não perigoso',
-    quantidade_kg: Number(quantidade_kg) || 0, reaproveitado_kg: Number(reaproveitado_kg) || 0,
-    parceiro_id: parceiro_id || '',
-  };
-  const parceiros = await db.collection('parceiros').all();
-  const erro = validarResiduo(dados, parceiros);
-  if (erro) return res.status(400).json({ error: erro });
+const CAMPOS_RESIDUO = ['nome', 'categoria', 'classe', 'quantidade_kg', 'reaproveitado_kg', 'parceiro_id', 'destino_atual'];
 
+/**
+ * Campos do resíduo a gravar, já conferidos (cadastro e edição usam a mesma
+ * regra). `atual` é o registro antes da edição. Devolve { erro } ou { doc, parceiro }.
+ */
+function prepararResiduo(corpo, parceiros, atual = {}) {
+  const b = { ...atual, ...Object.fromEntries(CAMPOS_RESIDUO.filter((k) => corpo[k] !== undefined).map((k) => [k, corpo[k]])) };
+  if (!b.nome) return { erro: 'nome é obrigatório' };
+  const dados = {
+    nome: b.nome, categoria: b.categoria || 'Geral', classe: b.classe || 'Não perigoso',
+    quantidade_kg: Number(b.quantidade_kg) || 0, reaproveitado_kg: Number(b.reaproveitado_kg) || 0,
+    parceiro_id: b.parceiro_id || '',
+  };
+  const erro = validarResiduo(dados, parceiros);
+  if (erro) return { erro };
   const parceiro = parceiros.find((p) => p._id === dados.parceiro_id);
   const tudoReaproveitado = dados.quantidade_kg > 0 && dados.reaproveitado_kg === dados.quantidade_kg;
-  const doc = await db.collection('residuos').insertOne({
-    ...dados,
-    destino_atual: destino_atual || (tudoReaproveitado ? 'Reaproveitamento interno' : parceiro?.servico || 'Triagem pendente'),
-    gerado_em: new Date().toISOString().slice(0, 10),
-    fornecedor_destino: parceiro?.nome || '',
-  });
-  await vetores.rebuild();
-  await auditoria.registrar('Registro de resíduo', `${nome} (${doc.quantidade_kg} kg, ${doc.reaproveitado_kg} kg reaproveitados${parceiro ? `, parceiro ${parceiro.nome}` : ''})${origem === 'agente' ? ' via agente IA' : ''}`, req.user);
+  // destino digitado vale; em branco, segue o parceiro (na edição, o destino antigo só fica se o parceiro não mudou)
+  const destinoDigitado = corpo.destino_atual !== undefined ? corpo.destino_atual : (dados.parceiro_id === atual.parceiro_id ? atual.destino_atual : '');
+  return {
+    parceiro,
+    doc: {
+      ...dados,
+      destino_atual: destinoDigitado || (tudoReaproveitado ? 'Reaproveitamento interno' : parceiro?.servico || 'Triagem pendente'),
+      fornecedor_destino: parceiro?.nome || '',
+    },
+  };
+}
+
+async function valorarUm(doc, parceiros) {
   const materiais = await db.collection('materiais').all();
-  res.status(201).json(valorarResiduo(doc, { parceiros, referencia: custoReferencia(materiais) }));
+  return valorarResiduo(doc, { parceiros, referencia: custoReferencia(materiais) });
+}
+
+async function criarResiduo(req, res) {
+  const corpo = req.body || {};
+  const parceiros = await db.collection('parceiros').all();
+  const { erro, doc: dados, parceiro } = prepararResiduo(corpo, parceiros);
+  if (erro) return res.status(400).json({ error: erro });
+  const doc = await db.collection('residuos').insertOne({ ...dados, gerado_em: new Date().toISOString().slice(0, 10) });
+  await vetores.rebuild();
+  await auditoria.registrar('Registro de resíduo', `${doc.nome} (${doc.quantidade_kg} kg, ${doc.reaproveitado_kg} kg reaproveitados${parceiro ? `, parceiro ${parceiro.nome}` : ''})${corpo.origem === 'agente' ? ' via agente IA' : ''}`, req.user);
+  res.status(201).json(await valorarUm(doc, parceiros));
+}
+
+/** Busca o resíduo e já responde 404 (não existe) ou 409 (tem MTR); devolve null nesses casos. */
+async function residuoEditavel(req, res) {
+  const atual = await db.collection('residuos').findOne({ _id: req.params.id });
+  if (!atual) {
+    res.status(404).json({ error: 'resíduo não encontrado' });
+    return null;
+  }
+  const travado = travadoPorMtr(atual);
+  if (travado) {
+    res.status(409).json({ error: travado });
+    return null;
+  }
+  return atual;
+}
+
+async function atualizarResiduo(req, res) {
+  const atual = await residuoEditavel(req, res);
+  if (!atual) return;
+  const parceiros = await db.collection('parceiros').all();
+  const { erro, doc: dados } = prepararResiduo(req.body || {}, parceiros, atual);
+  if (erro) return res.status(400).json({ error: erro });
+  const doc = await db.collection('residuos').updateOne({ _id: atual._id }, { $set: dados });
+  await vetores.rebuild();
+  await auditoria.registrar('Edição de resíduo', `${doc.nome} (${doc.quantidade_kg} kg, ${doc.reaproveitado_kg} kg reaproveitados)`, req.user);
+  res.json(await valorarUm(doc, parceiros));
+}
+
+async function excluirResiduo(req, res) {
+  const atual = await residuoEditavel(req, res);
+  if (!atual) return;
+  await db.collection('residuos').deleteOne({ _id: atual._id });
+  await vetores.rebuild();
+  await auditoria.registrar('Exclusão de resíduo', `${atual.nome} (${atual.quantidade_kg} kg, gerado em ${atual.gerado_em})`, req.user);
+  res.json({ ok: true });
+}
+
+/** Emite o MTR do resíduo (ou devolve o que já existe: um por resíduo). */
+async function emitirMtr(req, res) {
+  const todos = await db.collection('residuos').all();
+  const atual = todos.find((r) => r._id === req.params.id);
+  if (!atual) return res.status(404).json({ error: 'resíduo não encontrado' });
+  const parceiros = await db.collection('parceiros').all();
+  const valorado = await valorarUm(atual, parceiros);
+  const erro = erroMtr(valorado);
+  if (erro) return res.status(400).json({ error: erro });
+  if (atual.mtr) return res.json(valorado);
+
+  const agora = new Date();
+  const ano = agora.getUTCFullYear();
+  const sequencia = proximaSequencia(todos, ano);
+  const mtr = { numero: numeroMtr(ano, sequencia), sequencia, emitido_em: agora.toISOString(), emitido_por: req.user?.name || 'sistema' };
+  const doc = await db.collection('residuos').updateOne({ _id: atual._id }, { $set: { mtr } });
+  await auditoria.registrar('Emissão de MTR', `${mtr.numero} · ${doc.nome} (${valorado.destinado_kg} kg para ${valorado.parceiro.nome})`, req.user);
+  res.status(201).json(await valorarUm(doc, parceiros));
 }
 
 // ------------------------------------------------------------ movimentações
@@ -122,5 +199,6 @@ async function listarMovimentacoes(req, res) {
 module.exports = {
   empresa, indicadores, politicas,
   filtrarMateriais, listarMateriais, criarMaterial, atualizarMaterial, excluirMaterial,
-  listarParceiros, residuosValorados, listarResiduos, criarResiduo, listarMovimentacoes,
+  listarParceiros, residuosValorados, listarResiduos, prepararResiduo,
+  criarResiduo, atualizarResiduo, excluirResiduo, emitirMtr, listarMovimentacoes,
 };

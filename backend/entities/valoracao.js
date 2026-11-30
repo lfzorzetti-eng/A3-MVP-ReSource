@@ -104,6 +104,44 @@ function resumirGanhos(valorados) {
   };
 }
 
+// ------------------------------------------------------------ período
+
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Período { de, ate } (AAAA-MM-DD, vazio = sem limite) ou null se a data vier errada. */
+function lerPeriodo({ de = '', ate = '' } = {}) {
+  const ok = (d) => d === '' || (typeof d === 'string' && DATA_ISO.test(d));
+  if (!ok(de) || !ok(ate) || (de && ate && de > ate)) return null;
+  return { de, ate };
+}
+
+/** Data (AAAA-MM-DD) dentro do período, com as pontas incluídas. */
+function noPeriodo(data, { de = '', ate = '' } = {}) {
+  const d = String(data || '').slice(0, 10);
+  return (!de || d >= de) && (!ate || d <= ate);
+}
+
+/**
+ * Os `meses` meses que terminam no mês de `ate`, cada um com kg e saldo.
+ * Mês sem registro entra zerado, para o gráfico não pular meses.
+ */
+function evolucaoMensal(valorados, ate = hojeISO(), meses = 6) {
+  const [ano, mes] = ate.slice(0, 7).split('-').map(Number);
+  const chaves = Array.from({ length: meses }, (_, i) => new Date(Date.UTC(ano, mes - meses + i, 1)).toISOString().slice(0, 7));
+  const porMes = Object.fromEntries(chaves.map((m) => [m, { mes: m, gerado_kg: 0, reaproveitado_kg: 0, destinado_kg: 0, saldo_brl: 0 }]));
+  for (const r of valorados) {
+    const m = porMes[String(r.gerado_em || '').slice(0, 7)];
+    if (!m) continue;
+    m.gerado_kg = dinheiro(m.gerado_kg + r.quantidade_kg);
+    m.reaproveitado_kg = dinheiro(m.reaproveitado_kg + r.reaproveitado_kg);
+    m.destinado_kg = dinheiro(m.destinado_kg + r.destinado_kg);
+    m.saldo_brl = dinheiro(m.saldo_brl + r.economia_brl + r.receita_brl - r.custo_brl);
+  }
+  return chaves.map((m) => porMes[m]);
+}
+
+// ------------------------------------------------------------ cadastro
+
 /** Erro do cadastro de resíduo (texto) ou null se estiver tudo certo. */
 function validarResiduo(dados, parceiros, hoje) {
   const gerado = Number(dados.quantidade_kg) || 0;
@@ -118,8 +156,35 @@ function validarResiduo(dados, parceiros, hoje) {
   return null;
 }
 
+// ------------------------------------------------------------ textos para o assistente
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const reais = (v) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+const linhaValores = (s) => `gerado ${s.gerado_kg} kg, reaproveitado na produção ${s.reaproveitado_kg} kg, destinado a parceiros ${s.destinado_kg} kg; ` +
+  `economia com reaproveitamento ${reais(s.economia_brl)}, receita com venda ${reais(s.receita_brl)}, custo de descarte ${reais(s.custo_brl)}, saldo ${reais(s.saldo_brl)}`;
+
+/**
+ * Resumos de ganho e custo em texto (total, por categoria e por mês), para o
+ * assistente responder "quanto ganhamos com plástico?" ou "quanto gastamos em outubro?".
+ */
+function resumosFinanceiros(valorados) {
+  const g = resumirGanhos(valorados);
+  const docs = [{ id: 'total', titulo: 'Ganho por fonte e custos (todos os resíduos)', texto: `Valor financeiro dos resíduos, ganho e gasto: ${linhaValores(g.fontes)}.` }];
+  for (const c of g.por_categoria) {
+    docs.push({ id: `categoria:${c.categoria}`, titulo: `Ganho e custo com ${c.categoria}`, texto: `Resíduos de ${c.categoria}, valor financeiro, quanto ganhou e gastou: ${linhaValores(c)}.` });
+  }
+  const meses = [...new Set(valorados.map((r) => String(r.gerado_em || '').slice(0, 7)).filter(Boolean))].sort();
+  for (const m of meses) {
+    const [ano, mes] = m.split('-').map(Number);
+    const doMes = resumirGanhos(valorados.filter((r) => String(r.gerado_em).startsWith(m)));
+    docs.push({ id: `mes:${m}`, titulo: `Resíduos de ${MESES[mes - 1]} de ${ano}`, texto: `Mês ${MESES[mes - 1]} ${ano} (${m}), ganho e gasto no mês: ${linhaValores(doMes.fontes)}.` });
+  }
+  return docs;
+}
+
 module.exports = {
   DIAS_AVISO_CERTIFICADO,
   situacaoCertificado, certificadoAceito, precoDoParceiro, recebe, parceiroDoResiduo,
   custoReferencia, valorarResiduo, resumirGanhos, validarResiduo,
+  lerPeriodo, noPeriodo, evolucaoMensal, resumosFinanceiros,
 };

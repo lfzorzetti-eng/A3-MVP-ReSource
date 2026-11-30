@@ -262,6 +262,102 @@ export const SEED = {
       "gerado_em": "2026-10-15",
       "fornecedor_destino": "EcoTermo",
       "parceiro_id": "par02"
+    },
+    {
+      "_id": "r009",
+      "nome": "Sucata de PEAD",
+      "categoria": "Plástico",
+      "quantidade_kg": 150,
+      "reaproveitado_kg": 30,
+      "classe": "Não perigoso",
+      "destino_atual": "Reciclagem externa",
+      "gerado_em": "2026-06-08",
+      "fornecedor_destino": "ReciclaPlast",
+      "parceiro_id": "par01"
+    },
+    {
+      "_id": "r010",
+      "nome": "Resíduo de tinta solvente",
+      "categoria": "Químico",
+      "quantidade_kg": 40,
+      "reaproveitado_kg": 0,
+      "classe": "Perigoso - classe I",
+      "destino_atual": "Incineração licenciada",
+      "gerado_em": "2026-06-20",
+      "fornecedor_destino": "EcoTermo",
+      "parceiro_id": "par02"
+    },
+    {
+      "_id": "r011",
+      "nome": "Retalhos de papel kraft",
+      "categoria": "Papel",
+      "quantidade_kg": 220,
+      "reaproveitado_kg": 60,
+      "classe": "Não perigoso",
+      "destino_atual": "Reciclagem de aparas",
+      "gerado_em": "2026-07-06",
+      "fornecedor_destino": "Papelaria Sul",
+      "parceiro_id": "par06"
+    },
+    {
+      "_id": "r012",
+      "nome": "Sucata de alumínio",
+      "categoria": "Metal",
+      "quantidade_kg": 80,
+      "reaproveitado_kg": 10,
+      "classe": "Não perigoso",
+      "destino_atual": "Reciclagem de metais",
+      "gerado_em": "2026-07-18",
+      "fornecedor_destino": "MetalForte",
+      "parceiro_id": "par04"
+    },
+    {
+      "_id": "r013",
+      "nome": "Serragem e aparas de madeira",
+      "categoria": "Orgânico",
+      "quantidade_kg": 380,
+      "reaproveitado_kg": 0,
+      "classe": "Não perigoso",
+      "destino_atual": "Compostagem e triagem",
+      "gerado_em": "2026-08-04",
+      "fornecedor_destino": "Cooperativa Local",
+      "parceiro_id": "par03"
+    },
+    {
+      "_id": "r014",
+      "nome": "Óleo queimado hidráulico",
+      "categoria": "Químico",
+      "quantidade_kg": 55,
+      "reaproveitado_kg": 0,
+      "classe": "Perigoso - classe I",
+      "destino_atual": "Rerrefino de óleo",
+      "gerado_em": "2026-08-21",
+      "fornecedor_destino": "ÓleoVerde",
+      "parceiro_id": "par05"
+    },
+    {
+      "_id": "r015",
+      "nome": "Sucata de PEAD",
+      "categoria": "Plástico",
+      "quantidade_kg": 170,
+      "reaproveitado_kg": 50,
+      "classe": "Não perigoso",
+      "destino_atual": "Reciclagem externa",
+      "gerado_em": "2026-09-09",
+      "fornecedor_destino": "ReciclaPlast",
+      "parceiro_id": "par01"
+    },
+    {
+      "_id": "r016",
+      "nome": "Retalhos de papel kraft",
+      "categoria": "Papel",
+      "quantidade_kg": 240,
+      "reaproveitado_kg": 90,
+      "classe": "Não perigoso",
+      "destino_atual": "Reciclagem de aparas",
+      "gerado_em": "2026-09-25",
+      "fornecedor_destino": "Papelaria Sul",
+      "parceiro_id": "par06"
     }
   ],
   "parceiros": [

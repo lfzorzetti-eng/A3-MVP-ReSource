@@ -10,7 +10,7 @@ import { SEED, USUARIOS, SENHA_DEMO } from './mock-dados.js';
 import { local } from './armazenamento.js';
 import { erroApi } from './erros.js';
 import { CAMPOS_MATERIAL } from '../entities/catalogo.js';
-import { situacaoCertificado, custoReferencia, valorarResiduo, resumirGanhos, validarResiduo } from '../entities/valoracao.js';
+import { situacaoCertificado, custoReferencia, valorarResiduo, resumirGanhos, validarResiduo, lerPeriodo, noPeriodo, evolucaoMensal, resumosFinanceiros } from '../entities/valoracao.js';
 import { pedeRegistro, extrairResiduo, montarRascunho, respostaRegistro } from '../entities/registro.js';
 
 const CHAVE = 'resource_mock_db';
@@ -93,6 +93,7 @@ function buscar(pergunta, k = 4) {
     ...b.materiais.map((m) => ({ collection: 'materiais', label: m.nome, texto: `${m.nome} ${m.categoria} ${m.descricao} risco ${m.risco} saldo ${m.saldo} ${m.unidade}`, payload: m })),
     ...b.residuos.map((r) => ({ collection: 'residuos', label: r.nome, texto: `${r.nome} ${r.categoria} ${r.classe} destino ${r.destino_atual}`, payload: r })),
     ...b.parceiros.map((p) => ({ collection: 'parceiros', label: p.nome, texto: `${p.nome} parceiro ${p.servico} ${Object.keys(p.precos).join(' ')} ${p.classes.join(' ')} certificado ${p.certificado.tipo}`, payload: p })),
+    ...resumosFinanceiros(residuosValorados()).map((g) => ({ collection: 'ganhos', label: g.titulo, texto: `${g.titulo} ${g.texto}`, payload: g })),
     ...b.politicas.map((p) => ({ collection: 'politicas', label: p.titulo, texto: `${p.titulo} ${p.texto}`, payload: p })),
   ];
   const q = termos(pergunta).map((w) => w.slice(0, 5));
@@ -162,11 +163,16 @@ rota('GET', '/empresa', () => carregar().empresa);
 rota('GET', '/indicadores', () => carregar().indicadores);
 rota('GET', '/politicas', () => carregar().politicas);
 
-rota('GET', '/dashboard', () => {
-  const { materiais, residuos, movimentacoes, indicadores } = carregar();
+rota('GET', '/dashboard', ({ query }) => {
+  const periodo = lerPeriodo({ de: query.get('de') || '', ate: query.get('ate') || '' });
+  if (!periodo) throw erroApi('período inválido: use de e ate no formato AAAA-MM-DD', { status: 400 });
+  const { materiais, movimentacoes, indicadores } = carregar();
+  const todos = residuosValorados();
+  const residuos = todos.filter((r) => noPeriodo(r.gerado_em, periodo));
   const porCategoria = {};
   for (const r of residuos) porCategoria[r.categoria] = (porCategoria[r.categoria] || 0) + Number(r.quantidade_kg);
   return {
+    periodo,
     indicadores,
     totais: {
       materiais: materiais.length,
@@ -177,8 +183,10 @@ rota('GET', '/dashboard', () => {
       residuos_perigosos: residuos.filter(ehPerigoso).length,
     },
     residuos_por_categoria: porCategoria,
-    ganhos: resumirGanhos(residuosValorados()),
-    ultimas_movimentacoes: movimentacoes.slice(-5).reverse().map((mv) => ({ ...mv, material_nome: materiais.find((m) => m._id === mv.material_id)?.nome || '—' })),
+    ganhos: resumirGanhos(residuos),
+    evolucao_mensal: evolucaoMensal(todos, periodo.ate || undefined),
+    ultimas_movimentacoes: movimentacoes.filter((mv) => noPeriodo(mv.data, periodo)).slice(-5).reverse()
+      .map((mv) => ({ ...mv, material_nome: materiais.find((m) => m._id === mv.material_id)?.nome || '—' })),
   };
 });
 
@@ -225,25 +233,75 @@ rota('GET', '/parceiros', () => carregar().parceiros.map((p) => ({ ...p, certifi
 
 rota('GET', '/residuos', () => residuosValorados());
 
-rota('POST', '/residuos', ({ json, u }) => {
-  if (!json?.nome) throw erroApi('nome é obrigatório', { status: 400 });
+const CAMPOS_RESIDUO = ['nome', 'categoria', 'classe', 'quantidade_kg', 'reaproveitado_kg', 'parceiro_id', 'destino_atual'];
+
+/** Mesma regra do back (prepararResiduo): campos conferidos para cadastro e edição. */
+function prepararResiduo(corpo, parceiros, atual = {}) {
+  const b = { ...atual, ...Object.fromEntries(CAMPOS_RESIDUO.filter((k) => corpo[k] !== undefined).map((k) => [k, corpo[k]])) };
+  if (!b.nome) throw erroApi('nome é obrigatório', { status: 400 });
   const dados = {
-    nome: json.nome, categoria: json.categoria || 'Geral', classe: json.classe || 'Não perigoso',
-    quantidade_kg: Number(json.quantidade_kg) || 0, reaproveitado_kg: Number(json.reaproveitado_kg) || 0,
-    parceiro_id: json.parceiro_id || '',
+    nome: b.nome, categoria: b.categoria || 'Geral', classe: b.classe || 'Não perigoso',
+    quantidade_kg: Number(b.quantidade_kg) || 0, reaproveitado_kg: Number(b.reaproveitado_kg) || 0,
+    parceiro_id: b.parceiro_id || '',
   };
-  const { parceiros, materiais } = carregar();
   const erro = validarResiduo(dados, parceiros);
   if (erro) throw erroApi(erro, { status: 400 });
   const parceiro = parceiros.find((p) => p._id === dados.parceiro_id);
   const tudoReaproveitado = dados.quantidade_kg > 0 && dados.reaproveitado_kg === dados.quantidade_kg;
-  const doc = inserir('residuos', {
-    ...dados,
-    destino_atual: json.destino_atual || (tudoReaproveitado ? 'Reaproveitamento interno' : parceiro?.servico || 'Triagem pendente'),
-    gerado_em: agora().slice(0, 10), fornecedor_destino: parceiro?.nome || '',
-  });
+  const destinoDigitado = corpo.destino_atual !== undefined ? corpo.destino_atual : (dados.parceiro_id === atual.parceiro_id ? atual.destino_atual : '');
+  return {
+    parceiro,
+    doc: { ...dados, destino_atual: destinoDigitado || (tudoReaproveitado ? 'Reaproveitamento interno' : parceiro?.servico || 'Triagem pendente'), fornecedor_destino: parceiro?.nome || '' },
+  };
+}
+
+const valorarUm = (doc) => valorarResiduo(doc, { parceiros: carregar().parceiros, referencia: custoReferencia(carregar().materiais) });
+
+/** Resíduo que pode mudar: 404 se não existe, 409 se já tem MTR. */
+function residuoEditavel(id) {
+  const r = carregar().residuos.find((x) => x._id === id);
+  if (!r) throw erroApi('resíduo não encontrado', { status: 404 });
+  if (r.mtr) throw erroApi(`este resíduo já tem o ${r.mtr.numero}; não dá para alterar nem excluir`, { status: 409 });
+  return r;
+}
+
+rota('POST', '/residuos', ({ json, u }) => {
+  const { doc: dados, parceiro } = prepararResiduo(json || {}, carregar().parceiros);
+  const doc = inserir('residuos', { ...dados, gerado_em: agora().slice(0, 10) });
   auditar('Registro de resíduo', `${doc.nome} (${doc.quantidade_kg} kg, ${doc.reaproveitado_kg} kg reaproveitados${parceiro ? `, parceiro ${parceiro.nome}` : ''})${json.origem === 'agente' ? ' via agente IA' : ''}`, u);
-  return valorarResiduo(doc, { parceiros, referencia: custoReferencia(materiais) });
+  return valorarUm(doc);
+}, { permissao: 'residuos:write' });
+
+rota('PUT', '/residuos/:id', ({ params, json, u }) => {
+  const atual = residuoEditavel(params.id);
+  const { doc: dados } = prepararResiduo(json || {}, carregar().parceiros, atual);
+  Object.assign(atual, dados, { updated_at: agora() });
+  auditar('Edição de resíduo', `${atual.nome} (${atual.quantidade_kg} kg, ${atual.reaproveitado_kg} kg reaproveitados)`, u);
+  return valorarUm(atual);
+}, { permissao: 'residuos:write' });
+
+rota('DELETE', '/residuos/:id', ({ params, u }) => {
+  const atual = residuoEditavel(params.id);
+  const lista = carregar().residuos;
+  lista.splice(lista.indexOf(atual), 1);
+  auditar('Exclusão de resíduo', `${atual.nome} (${atual.quantidade_kg} kg, gerado em ${atual.gerado_em})`, u);
+  return { ok: true };
+}, { permissao: 'residuos:write' });
+
+rota('POST', '/residuos/:id/mtr', ({ params, u }) => {
+  const todos = carregar().residuos;
+  const atual = todos.find((r) => r._id === params.id);
+  if (!atual) throw erroApi('resíduo não encontrado', { status: 404 });
+  const v = valorarUm(atual);
+  if (atual.mtr) return v;
+  if (!v.parceiro) throw erroApi('escolha um parceiro certificado antes de emitir o MTR', { status: 400 });
+  if (!['valido', 'vencendo'].includes(v.parceiro.certificado.status)) throw erroApi(`certificado de ${v.parceiro.nome} está vencido`, { status: 400 });
+  if (!(v.destinado_kg > 0)) throw erroApi('nada sai da fábrica: todo o resíduo volta para a produção', { status: 400 });
+  const ano = new Date().getUTCFullYear();
+  const sequencia = Math.max(0, ...todos.filter((r) => r.mtr?.numero?.startsWith(`MTR-${ano}-`)).map((r) => r.mtr.sequencia || 0)) + 1;
+  atual.mtr = { numero: `MTR-${ano}-${String(sequencia).padStart(6, '0')}`, sequencia, emitido_em: agora(), emitido_por: u.name };
+  auditar('Emissão de MTR', `${atual.mtr.numero} · ${atual.nome} (${v.destinado_kg} kg para ${v.parceiro.nome})`, u);
+  return valorarUm(atual);
 }, { permissao: 'residuos:write' });
 
 rota('GET', '/auditorias', () => carregar().auditorias.slice().reverse().slice(0, LIMITE_AUDITORIA));

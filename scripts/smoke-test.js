@@ -174,6 +174,27 @@ async function main() {
   assert.strictEqual(r.status, 201);
   console.log(`  ok  registro pelo agente (rascunho + confirmação)`);
 
+  // ---- editar, MTR (trava edição) e excluir resíduo; painel por período ----
+  {
+    const criado = r.body;
+    r = await call('PUT', `/api/residuos/${criado._id}`, { reaproveitado_kg: 10 });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.destinado_kg, 20);
+    r = await call('POST', `/api/residuos/${criado._id}/mtr`);
+    assert.strictEqual(r.status, 201);
+    assert.match(r.body.mtr.numero, /^MTR-\d{4}-\d{6}$/);
+    r = await call('DELETE', `/api/residuos/${criado._id}`);
+    assert.strictEqual(r.status, 409, 'resíduo com MTR não pode ser excluído');
+    r = await call('DELETE', '/api/residuos/r008');
+    assert.strictEqual(r.status, 200);
+    r = await call('GET', '/api/dashboard?de=2026-10-01&ate=2026-10-31');
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.body.evolucao_mensal.length, 6);
+    r = await call('GET', '/api/dashboard?de=lixo');
+    assert.strictEqual(r.status, 400);
+    console.log('  ok  editar, MTR, excluir resíduo e painel por período');
+  }
+
   // ---- busca vetorial (RF02) ----
   r = await call('GET', '/api/rag/search?q=solvente');
   assert.strictEqual(r.status, 200);

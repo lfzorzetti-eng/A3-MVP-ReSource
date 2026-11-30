@@ -765,3 +765,111 @@ body.auth-locked .login-screen { display: grid; }
 }
 .tab[aria-selected="true"]::after { transform: scaleX(1); }
 .tab[aria-selected="true"], .tab.active { border-bottom-color: transparent; }
+
+/* ============================================================
+   PERÍODO, GRÁFICO MENSAL, AÇÕES DOS RESÍDUOS E DOCUMENTOS
+   ============================================================ */
+/* rótulo ao lado do seletor: tudo na mesma linha e na mesma altura dos botões */
+.view-head .painel-acoes { align-items: center; }
+.periodo { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.periodo select {
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--ink);
+  height: 42px; padding: 0 12px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm); background: var(--field);
+}
+
+.legenda { display: flex; gap: 16px; flex-wrap: wrap; list-style: none; font-size: 13px; color: var(--ink); }
+.legenda li { display: inline-flex; align-items: center; gap: 6px; }
+.amostra { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.serie-reaproveitado { background: var(--serie-reaproveitado); }
+.serie-destinado { background: var(--serie-destinado); }
+
+.grafico {
+  position: relative;
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; align-items: end;
+  height: 240px; margin-top: 14px; padding: 0 4px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.grafico .empty { grid-column: 1 / -1; align-self: center; }
+.coluna {
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  gap: 4px; cursor: default; border-radius: 8px; padding-top: 4px;
+}
+.coluna:hover, .coluna:focus-visible { background: var(--row-hover); }
+.coluna-total { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.coluna-pilha {
+  width: min(48px, 70%); flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
+  gap: 2px; /* 2px de folga entre as partes empilhadas */
+}
+.seg { display: block; width: 100%; min-height: 2px; }
+.seg:first-child { border-radius: 4px 4px 0 0; }
+.seg { transform-origin: bottom; animation: subirColuna .6s var(--ease) both; }
+@keyframes subirColuna { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.coluna-mes { font-size: 12.5px; color: var(--muted); padding-bottom: 6px; }
+
+.grafico-dica {
+  position: absolute; z-index: 5; transform: translate(-50%, 0);
+  display: flex; flex-direction: column; gap: 3px;
+  min-width: 200px; padding: 10px 12px; font-size: 12.5px;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
+  pointer-events: none;
+}
+.grafico-dica span { display: flex; align-items: center; gap: 6px; }
+.card:has(#graficoMensal) { position: relative; }
+.grafico-tabela { margin-top: 14px; }
+.grafico-tabela summary { cursor: pointer; font-weight: 700; font-size: 13.5px; color: var(--brand-text); padding: 6px 0; }
+.grafico-tabela .table-wrap { margin-top: 8px; box-shadow: none; }
+
+.res-acoes { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.res-acoes .grupo { display: flex; gap: 6px; flex-wrap: wrap; }
+.res-card .res-acoes .btn { margin-top: 0; }
+.btn.perigo { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.btn.perigo:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger); }
+
+/* documentos (MTR e relatório): parecem papel nos dois temas */
+.doc-dialog { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+.doc-dialog .actions { justify-content: flex-end; margin-top: 16px; }
+.doc-dialog .actions form { display: contents; }
+.doc-impressao {
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 12px; padding: 24px;
+  font-size: 14px; line-height: 1.55;
+}
+.doc-impressao section { margin-top: 18px; }
+.doc-impressao h3 { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 8px; }
+.doc-cabeca { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+.doc-cabeca h2 { font-size: 22px; font-weight: 800; letter-spacing: -.3px; }
+.doc-rotulo { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--brand-text); }
+.doc-meta { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 12.5px; color: var(--muted); }
+.doc-meta strong { color: var(--ink); font-size: 14px; }
+.doc-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 640px) { .doc-grade { grid-template-columns: 1fr; } .doc-meta { align-items: flex-start; text-align: left; } }
+.doc-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-tabela th, .doc-tabela td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.doc-tabela th { font-size: 12px; color: var(--muted); border-bottom-color: var(--line-strong); }
+.doc-tabela td:last-child, .doc-tabela th:last-child { text-align: right; }
+.doc-tabela small { color: var(--muted); }
+.doc-total td { font-weight: 800; border-top: 2px solid var(--ink); }
+.doc-assinaturas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 40px !important; font-size: 12.5px; color: var(--muted); text-align: center; }
+.doc-assinaturas span { display: block; border-top: 1px solid var(--ink); margin-bottom: 6px; padding-top: 28px; }
+.doc-rodape { margin-top: 22px; font-size: 12px; color: var(--muted); }
+
+/* impressão: só o documento aberto, em preto no branco (vale também no modo escuro) */
+@page { margin: 14mm; }
+@media print {
+  :root {
+    --ink: #111 !important; --muted: #444 !important; --surface: #fff !important;
+    --line: #bbb !important; --line-strong: #888 !important; --brand-text: #0b5852 !important;
+  }
+  body.imprimindo { background: #fff !important; display: block; min-height: 0; }
+  /* tira da página tudo que não leva ao documento aberto (só esconder deixaria páginas em branco) */
+  body.imprimindo :is(.topbar, .tabs, .footer, .skip-link, .toast-box, .login-screen, .boot-splash) { display: none !important; }
+  body.imprimindo .container { padding: 0; }
+  body.imprimindo .container > :not(:has(dialog[open])) { display: none !important; }
+  body.imprimindo .view.active > :not(dialog[open]) { display: none !important; }
+  body.imprimindo dialog[open] { position: absolute; inset: 0; margin: 0; padding: 0; width: 100%; max-width: none; max-height: none; border: 0; box-shadow: none; background: #fff; animation: none; }
+  body.imprimindo dialog[open]::backdrop { background: none; }
+  body.imprimindo .doc-impressao { border: 0; padding: 0; }
+  body.imprimindo .doc-dialog .actions { display: none; }
+}
