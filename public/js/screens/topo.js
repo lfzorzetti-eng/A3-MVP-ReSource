@@ -1,6 +1,6 @@
 /** Topo da plataforma: pílulas de status, usuário logado e ações por permissão. */
 
-import { $, initials, mostrar } from '../components/ui/index.js';
+import { $, initials, mostrar, abreFecha } from '../components/ui/index.js';
 import { sessaoController, statusController, temaController, MODO_API } from '../controllers/index.js';
 import { STATUS_INTERVALO_MS } from '../entities/catalogo.js';
 
@@ -42,6 +42,11 @@ export function montarTema() {
   }));
 }
 
+/** No celular, status, tema e usuário ficam num menu aberto pela bolinha do usuário. */
+export function montarMenuTopo() {
+  abreFecha($('#btnMenuTopo'), $('#topoMenu'), { fecharAoEscolher: true });
+}
+
 export async function atualizarStatus() {
   const s = await statusController.carregar();
   if (!s) {
@@ -77,6 +82,8 @@ export function aplicarUsuario() {
   const pode = sessaoController.pode;
   $('#userAvatar').textContent = u.initials || initials(u.name);
   $('#userAvatar').className = `user-avatar role-${u.role}`;
+  $('#menuAvatar').textContent = $('#userAvatar').textContent;
+  $('#menuAvatar').className = $('#userAvatar').className;
   $('#userName').textContent = u.name;
   $('#userRole').textContent = `${u.roleLabel} · ${u.sector}`;
 

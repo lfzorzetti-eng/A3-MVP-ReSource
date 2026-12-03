@@ -1,16 +1,19 @@
 /** Consultor RAG (RF03): lista de conversas, mensagens e envio. */
 
-import { $, $$, esc, initials, dataCurta, fmtBRL, fmtNum, renderMd, toast } from '../components/ui/index.js';
+import { $, $$, esc, initials, dataCurta, fmtBRL, fmtNum, renderMd, toast, abreFecha } from '../components/ui/index.js';
 import { chatController, residuosController, sessaoController, mensagemErro } from '../controllers/index.js';
 import { atualizarStatus } from './topo.js';
 
 const ALTURA_MAX_INPUT = 120;
 const VAZIO_LISTA = '<li class="empty side-empty">Nenhuma conversa ainda.</li>';
 
-function boasVindas() {
+function saudacao() {
   const nome = sessaoController.usuario()?.firstName;
-  return `Oi${nome ? `, <strong>${esc(nome)}</strong>` : ''}! Sou o assistente do <strong>ReSource</strong>. Posso responder sobre estoque, resíduos, parceiros e políticas da EcoNova, ou registrar um resíduo para você. É só escrever do seu jeito.`;
+  return `Como posso ajudar${nome ? `, ${nome}` : ''}?`;
 }
+
+/** No celular a lista de conversas abre e fecha pelo botão "Conversas" (ligado em montarChat). */
+let mostrarLista = () => {};
 
 function nomeFonte(meta) {
   if (meta.source === 'groq') return 'Groq · ' + esc(meta.model || '');
@@ -75,11 +78,13 @@ function metaHtml(meta) {
   return (fontes ? `<div class="sources">${fontes}</div>` : '') + `<div class="latency">${nomeFonte(meta)} · ${meta.latency_ms ?? '—'} ms</div>`;
 }
 
+/** A conversa rola com a página (a caixa de texto fica presa no pé da tela). */
 function rolarFim() {
-  $('#chatMsgs').scrollTop = $('#chatMsgs').scrollHeight;
+  if ($('#view-chat').classList.contains('active')) $('#chatMsgs').lastElementChild?.scrollIntoView({ block: 'end' });
 }
 
 function addMsg(role, html, meta) {
+  $('#chatCard').classList.remove('vazia');
   const el = document.createElement('div');
   el.className = 'msg ' + role;
   const avatar = role === 'user' ? esc(initials(sessaoController.usuario()?.name)) : 'IA';
@@ -93,7 +98,9 @@ function addMsg(role, html, meta) {
 function desenharConversa(msgs) {
   $('#chatMsgs').innerHTML = '';
   if (!msgs.length) {
-    addMsg('bot', boasVindas());
+    // conversa nova: saudação no meio da tela e sugestões, como tela inicial
+    $('#chatSaudacao').textContent = saudacao();
+    $('#chatCard').classList.add('vazia');
     return;
   }
   for (const m of msgs) addMsg(m.role === 'user' ? 'user' : 'bot', (m.role === 'user' ? esc(m.content) : renderMd(m.content)) + (m.meta?.acao ? cartaoRegistro(m.meta.acao, false) : ''), m.meta);
@@ -132,6 +139,7 @@ async function abrir(id) {
   try {
     const msgs = await chatController.abrir(id);
     if (!msgs) return;
+    mostrarLista(false);
     desenharConversa(msgs);
     $$('#chatList [data-chat]').forEach((el) => {
       el.closest('.chat-item').classList.toggle('active', el.dataset.chat === id);
@@ -174,7 +182,9 @@ export function novaConversa() {
 }
 
 export function montarChat() {
+  mostrarLista = abreFecha($('#btnConversas'), $('#chatSide'));
   $('#btnNewChat').addEventListener('click', () => {
+    mostrarLista(false);
     novaConversa();
     carregarConversas();
   });

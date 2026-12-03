@@ -17,21 +17,24 @@ function valorDestino(r) {
 const cartao = (r) => {
   const perigoso = r.classe.includes('Perigoso');
   const p = r.parceiro;
+  // linhas "extra" ficam escondidas no celular até tocar em "Detalhes e ações"
+  const linhas = [
+    ['extra', `Gerado: <strong>${fmtNum(r.quantidade_kg)} kg</strong> · volta para a produção: <strong>${fmtNum(r.reaproveitado_kg)} kg</strong>`],
+    ['extra', `Categoria: <strong>${esc(r.categoria)}</strong>`],
+    ['extra', `Classe: <span class="tag ${perigoso ? 'high' : 'low'}">${esc(r.classe)}</span>`],
+    ['extra', `Destino: <strong>${esc(r.destino_atual)}</strong>`],
+    ['', `Parceiro: ${p ? `<strong>${esc(p.nome)}</strong> ${selo(residuosController.selo(p.certificado))}` : esc(r.fornecedor_destino || '—')}`],
+    ['', `Valor: ${valorDestino(r)}`],
+    r.economia_brl && ['extra', `Economia com reaproveitamento: <span class="valor-pos">${fmtBRL(r.economia_brl, 2)}</span>`],
+    ['extra', `Gerado em: ${dataBR(r.gerado_em)}`],
+    r.mtr && ['extra', `MTR: <strong>${esc(r.mtr.numero)}</strong>`],
+  ].filter(Boolean);
   return `
     <div class="res-card ${perigoso ? 'danger' : ''}">
       <h3>${esc(r.nome)}</h3>
       <div class="kg">${fmtNum(r.destinado_kg)} kg <span class="sub sub-xs">saem da fábrica</span></div>
-      <div class="meta">
-        Gerado: <strong>${fmtNum(r.quantidade_kg)} kg</strong> · volta para a produção: <strong>${fmtNum(r.reaproveitado_kg)} kg</strong><br>
-        Categoria: <strong>${esc(r.categoria)}</strong><br>
-        Classe: <span class="tag ${perigoso ? 'high' : 'low'}">${esc(r.classe)}</span><br>
-        Destino: <strong>${esc(r.destino_atual)}</strong><br>
-        Parceiro: ${p ? `<strong>${esc(p.nome)}</strong> ${selo(residuosController.selo(p.certificado))}` : esc(r.fornecedor_destino || '—')}<br>
-        Valor: ${valorDestino(r)}<br>
-        ${r.economia_brl ? `Economia com reaproveitamento: <span class="valor-pos">${fmtBRL(r.economia_brl, 2)}</span><br>` : ''}
-        Gerado em: ${dataBR(r.gerado_em)}
-        ${r.mtr ? `<br>MTR: <strong>${esc(r.mtr.numero)}</strong>` : ''}
-      </div>
+      <div class="meta">${linhas.map(([classe, html]) => `<div${classe ? ` class="${classe}"` : ''}>${html}</div>`).join('')}</div>
+      <button type="button" class="btn sm ghost res-detalhes" data-detalhes aria-expanded="false">Detalhes e ações<span class="sr-only"> de ${esc(r.nome)}</span></button>
       <div class="res-acoes">${acoesDoCartao(r)}</div>
     </div>`;
 };
@@ -234,6 +237,13 @@ export function montarResiduos() {
   });
   // um ouvinte só para os botões dos cartões e da tabela de parceiros
   $('#view-residuos').addEventListener('click', (e) => {
+    const det = e.target.closest('[data-detalhes]');
+    if (det) {
+      const aberto = det.closest('.res-card').classList.toggle('aberto');
+      det.setAttribute('aria-expanded', String(aberto));
+      det.firstChild.textContent = aberto ? 'Fechar detalhes' : 'Detalhes e ações';
+      return;
+    }
     const b = e.target.closest('[data-cert], [data-mtr], [data-editar], [data-excluir]');
     if (!b) return;
     if (b.dataset.cert) abrirCertificado(b.dataset.cert);

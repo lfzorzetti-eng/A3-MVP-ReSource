@@ -117,6 +117,36 @@ export function imprimir() {
 /** Mostra ou esconde um elemento pela classe `hidden`. */
 export const mostrar = (el, visivel = true) => el?.classList.toggle('hidden', !visivel);
 
+/** Mesmo limite do CSS (bloco CELULAR). */
+export const noCelular = () => window.matchMedia('(max-width: 640px)').matches;
+
+/**
+ * Botão que abre e fecha um painel (classe `aberto` no alvo, `aria-expanded`
+ * no botão). Tocar fora ou apertar Esc fecha; com `fecharAoEscolher`, tocar
+ * num botão de dentro também fecha. Devolve a função que abre/fecha.
+ */
+export function abreFecha(botao, alvo, { fecharAoEscolher = false } = {}) {
+  const definir = (aberto) => {
+    alvo.classList.toggle('aberto', aberto);
+    botao.setAttribute('aria-expanded', String(aberto));
+  };
+  botao.addEventListener('click', (e) => {
+    e.stopPropagation();
+    definir(!alvo.classList.contains('aberto'));
+  });
+  document.addEventListener('click', (e) => {
+    if (!alvo.contains(e.target)) definir(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && alvo.classList.contains('aberto')) {
+      definir(false);
+      botao.focus();
+    }
+  });
+  if (fecharAoEscolher) alvo.addEventListener('click', (e) => { if (e.target.closest('button')) definir(false); });
+  return definir;
+}
+
 /** Preenche cada `<select data-opcoes="nome">` com a lista `listas[nome]`. */
 export function preencherOpcoes(listas) {
   $$('select[data-opcoes]').forEach((sel) => {

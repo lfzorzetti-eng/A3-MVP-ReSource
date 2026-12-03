@@ -1,6 +1,6 @@
 /** Insumos e estoque (RF04) + reindexação do RAG (RF02). */
 
-import { $, $$, esc, fmtBRL, fmtNum, riskTag, mostrar, toast } from '../components/ui/index.js';
+import { $, $$, esc, fmtBRL, fmtNum, riskTag, mostrar, toast, noCelular } from '../components/ui/index.js';
 import { estoqueController, sessaoController } from '../controllers/index.js';
 import { BUSCA_ESPERA_MS } from '../entities/catalogo.js';
 import { atualizarStatus } from './topo.js';
@@ -49,7 +49,13 @@ async function editar(id) {
   $('#formMaterialTitulo').textContent = 'Editar material — ' + m.codigo;
   const f = $('#formMat');
   for (const [k, v] of Object.entries(m.campos)) if (f[k]) f[k].value = v;
+  abrirFormulario();
+}
+
+/** No celular o formulário fica abaixo de uma lista longa: a tela desce até ele. */
+function abrirFormulario() {
   mostrar($('#formMaterial'), true);
+  if (noCelular()) $('#formMaterial').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 export function montarEstoque() {
@@ -63,7 +69,7 @@ export function montarEstoque() {
     estoqueController.novo();
     $('#formMaterialTitulo').textContent = 'Novo material';
     $('#formMat').reset();
-    mostrar($('#formMaterial'), true);
+    abrirFormulario();
   });
   $('#btnCancelForm').addEventListener('click', () => mostrar($('#formMaterial'), false));
 

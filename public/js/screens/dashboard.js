@@ -1,6 +1,6 @@
 /** Dashboard ambiental (RF05) e relatório executivo com IA (RF01). */
 
-import { $, esc, fmtBRL, fmtNum, renderMd, mostrar, toast, dataBR, dataHora, baixarArquivo, imprimir } from '../components/ui/index.js';
+import { $, esc, fmtBRL, fmtNum, renderMd, mostrar, toast, dataBR, dataHora, baixarArquivo, imprimir, abreFecha } from '../components/ui/index.js';
 import { dashboardController, sessaoController, mensagemErro } from '../controllers/index.js';
 import { saudacao } from '../controllers/dashboard.js';
 import { atualizarStatus } from './topo.js';
@@ -180,6 +180,14 @@ export function montarDashboard() {
   }));
   ['mouseleave', 'focusout'].forEach((ev) => grafico.addEventListener(ev, () => mostrar($('#graficoDica'), false)));
   $('#btnAnalise').addEventListener('click', analisar);
+
+  // celular: as ações ficam no "⋯" e a tabela por categoria começa fechada
+  abreFecha($('#btnPainelMais'), $('#painelMenu'), { fecharAoEscolher: true });
+  $('#btnGanhosCategorias').addEventListener('click', (e) => {
+    const aberto = $('#ganhosTabela').classList.toggle('aberto');
+    e.currentTarget.setAttribute('aria-expanded', String(aberto));
+    e.currentTarget.textContent = aberto ? 'Esconder categorias' : 'Ver por categoria';
+  });
 }
 
 export function limparDashboard() {

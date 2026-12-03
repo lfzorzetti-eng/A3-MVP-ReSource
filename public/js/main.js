@@ -7,7 +7,7 @@ import { $$, toast, preencherOpcoes, rotularTabelas } from './components/ui/inde
 import { OPCOES } from './entities/catalogo.js';
 import { sessaoController, configurarClient } from './controllers/index.js';
 import { mostrarLogin, mostrarApp, montarLogin, carregarPerfis } from './screens/login.js';
-import { aplicarUsuario, iniciarStatus, pararStatus, montarTema } from './screens/topo.js';
+import { aplicarUsuario, iniciarStatus, pararStatus, montarTema, montarMenuTopo } from './screens/topo.js';
 import { montarDashboard, carregarDashboard, limparDashboard } from './screens/dashboard.js';
 import { montarEstoque, carregarMateriais, limparEstoque } from './screens/estoque.js';
 import { montarResiduos, carregarResiduos, limparResiduos } from './screens/residuos.js';
@@ -79,6 +79,7 @@ async function boot() {
   configurarClient({ semLogin: sessaoPerdida, negado: (msg) => toast(msg) });
   preencherOpcoes(OPCOES);
   montarTema();
+  montarMenuTopo();
 
   const { entrar } = montarLogin(iniciarPlataforma);
   montarDashboard();
