@@ -70,6 +70,30 @@ export function toast(message, type = 'error') {
   }, TOAST_MS);
 }
 
+/**
+ * No celular as tabelas viram cartões e cada célula mostra o nome da coluna
+ * (`data-label`, lido pelo CSS). Copia o título do cabeçalho para as células
+ * sempre que o corpo da tabela é redesenhado.
+ */
+export function rotularTabelas(raiz = document) {
+  raiz.querySelectorAll('table.table').forEach((tabela) => {
+    const tbody = tabela.tBodies[0];
+    if (!tbody) return;
+    const rotular = () => {
+      const titulos = [...tabela.querySelectorAll('thead th:not(.hidden)')].map((th) => (th.querySelector('.sr-only') ? '' : th.textContent.trim()));
+      tbody.querySelectorAll('tr').forEach((tr) => {
+        let col = 0;
+        [...tr.cells].forEach((td) => {
+          if (td.colSpan === 1 && titulos[col]) td.dataset.label = titulos[col];
+          col += td.colSpan;
+        });
+      });
+    };
+    rotular();
+    new MutationObserver(rotular).observe(tbody, { childList: true });
+  });
+}
+
 /** Baixa um texto como arquivo (planilha, por exemplo). */
 export function baixarArquivo(nome, conteudo, tipo = 'text/csv;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));

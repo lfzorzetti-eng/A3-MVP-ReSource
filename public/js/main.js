@@ -3,7 +3,7 @@
  * uma vez e decide entre login e plataforma. Nenhuma regra mora aqui.
  */
 
-import { $$, toast, preencherOpcoes } from './components/ui/index.js';
+import { $$, toast, preencherOpcoes, rotularTabelas } from './components/ui/index.js';
 import { OPCOES } from './entities/catalogo.js';
 import { sessaoController, configurarClient } from './controllers/index.js';
 import { mostrarLogin, mostrarApp, montarLogin, carregarPerfis } from './screens/login.js';
@@ -86,6 +86,7 @@ async function boot() {
   montarResiduos();
   montarChat();
   montarAuditoria();
+  rotularTabelas();
 
   $$('.tab').forEach((btn) => btn.addEventListener('click', () => {
     abrirAba(btn.dataset.view);

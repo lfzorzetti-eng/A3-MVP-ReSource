@@ -628,7 +628,7 @@ body.auth-locked .login-screen { display: grid; }
 .user-menu .btn:hover { background: rgba(255, 255, 255, .16); }
 
 @media (max-width: 900px) {
-  .login-shell { grid-template-columns: 1fr; }
+  .login-shell { grid-template-columns: minmax(0, 1fr); }
   .login-hero { padding: 28px; }
   .login-hero h1 { font-size: 30px; }
 }
@@ -872,4 +872,101 @@ body.auth-locked .login-screen { display: grid; }
   body.imprimindo dialog[open]::backdrop { background: none; }
   body.imprimindo .doc-impressao { border: 0; padding: 0; }
   body.imprimindo .doc-dialog .actions { display: none; }
+}
+
+/* ============================================================
+   CELULAR
+   Tudo cabe na largura da tela (nada rola para o lado), as tabelas
+   viram cartões, as abas cabem sem rolar e os toques têm alvo de 40px+.
+   ============================================================ */
+body, .login-screen { min-height: 100dvh; }
+.grid-2 > * { min-width: 0; } /* tabela dentro da grade não empurra a página */
+
+@media (max-width: 640px) {
+  /* iPhone dá zoom em campo com fonte menor que 16px */
+  input, select, textarea, .form-grid input, .form-grid select, .form-grid textarea,
+  .filters input, .filters select, .periodo select, .chat-form textarea, .login-form input { font-size: 16px; }
+
+  /* topo mais baixo */
+  .topbar { gap: 10px; padding: 10px 16px; }
+  .brand span { display: none; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
+  .brand-mark svg { width: 20px; height: 20px; }
+  .topbar-right { width: 100%; justify-content: space-between; gap: 6px; }
+  .status-pills { gap: 5px; }
+  .user-menu .btn { min-height: 36px; }
+
+  /* as 5 abas dividem a largura: ícone em cima, nome embaixo */
+  .tabs { padding: 0; gap: 0; overflow-x: visible; }
+  .tab { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 8px 2px 7px; font-size: 11.5px; white-space: normal; text-align: center; line-height: 1.2; }
+  .tab svg { width: 20px; height: 20px; }
+  .tab::after { left: 18%; right: 18%; }
+
+  /* cabeçalho das telas: botões ocupam a linha inteira, em pares */
+  .view-head { margin-bottom: 16px; gap: 12px; }
+  .view-head > .btn { width: 100%; }
+  .view-head .actions { width: 100%; }
+  .view-head .actions .btn { flex: 1 1 40%; }
+  .periodo { width: 100%; justify-content: space-between; }
+  .periodo select { flex: 1; }
+
+  .filters input[type="search"] { flex-basis: 100%; min-width: 0; }
+  .filters select { flex: 1; min-width: 0; }
+
+  .card { padding: 16px; }
+  .card .row-between > .btn { width: 100%; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi { padding: 14px; }
+  .kpi .value, .kpis.ganhos .value { font-size: 20px; overflow-wrap: anywhere; }
+  .bar-row { grid-template-columns: 72px 1fr 54px; font-size: 13px; }
+  .grafico { gap: 6px; height: 200px; }
+  .coluna-total, .coluna-mes { font-size: 11px; }
+
+  /* tabelas viram cartões: cada linha é um bloco, cada célula "Título: valor" */
+  .table-wrap { background: none; border: 0; box-shadow: none; overflow: visible; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
+  .table tbody tr {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 8px 12px; margin-bottom: 10px;
+  }
+  .card .table tbody tr { background: var(--surface-2); }
+  .table td { border: 0; padding: 5px 0; text-align: left; overflow-wrap: anywhere; }
+  .table td[data-label] { position: relative; padding-left: max(100px, 36%); min-height: 30px; }
+  .table td[data-label]::before {
+    content: attr(data-label); position: absolute; left: 0; top: 6px; width: calc(max(100px, 36%) - 10px);
+    font-size: 12.5px; font-weight: 700; color: var(--muted);
+  }
+  /* célula sem título (ações): botões dividem a linha */
+  .table td:not([data-label]) { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+  .table td:not([data-label]) .btn { flex: 1; }
+  .table td.empty { display: block; text-align: center; }
+
+  /* conversas: botão de apagar com alvo maior */
+  .chat-msgs { padding: 14px; max-height: 62vh; min-height: 240px; }
+  .suggestions { padding: 4px 14px 12px; }
+  .chat-form { padding: 10px 12px; }
+  .chat-item-del { width: 40px; height: 40px; }
+  .btn.sm { min-height: 38px; }
+
+  /* janelas e documentos */
+  .cert-dialog { padding: 14px; width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+  .doc-impressao, .cert-doc { padding: 14px; }
+  .doc-cabeca h2 { font-size: 18px; }
+  .doc-tabela { display: block; overflow-x: auto; }
+  .doc-assinaturas { grid-template-columns: 1fr; margin-top: 24px !important; }
+  .cert-dialog .actions .btn, .cert-dialog .actions form { flex: 1; }
+  .cert-dialog .actions form .btn { width: 100%; }
+
+  /* avisos ocupam a largura, embaixo */
+  .toast-box { left: 10px; right: 10px; bottom: 10px; max-width: none; }
+
+  .footer { padding: 14px 16px; flex-direction: column; gap: 4px; }
+}
+
+/* telas bem estreitas (320px, iPhone SE de 1ª geração) */
+@media (max-width: 340px) {
+  .kpis { grid-template-columns: 1fr; }
+  .status-pills .pill { padding: 3px 7px; font-size: 11.5px; }
+  .tab { font-size: 10.5px; }
 }
